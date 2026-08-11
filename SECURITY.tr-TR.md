@@ -21,7 +21,7 @@ Tek-operatörlü yerel bir araç için kabul edilen bilinen sınırlamalar (tek 
 
 ## Bir Güvenlik Açığı Bildirme
 
-Yukarıdaki rol/localhost kontrolünü atlayan bir uç, bir path traversal, bir enjeksiyon (SQL/komut/prompt), arama/ayarlar/manual arayüzünde saklı bir XSS, veya sunucunun istenmeyen bir giden istek yapmasını sağlayan bir yol (SSRF) bulursanız, lütfen **[FILL IN: repo URL]/issues** üzerinden `security` etiketiyle, ya da konu henüz herkese açık olmamalıysa özel olarak **baspinar99@gmail.com veya emr.pov@gmail.com** adresinden bildirin.
+Yukarıdaki rol/localhost kontrolünü atlayan bir uç, bir path traversal, bir enjeksiyon (SQL/komut/prompt), arama/ayarlar/manual arayüzünde saklı bir XSS, veya sunucunun istenmeyen bir giden istek yapmasını sağlayan bir yol (SSRF) bulursanız, lütfen **https://github.com/SecondLifes/code-intel/issues** üzerinden `security` etiketiyle, ya da konu henüz herkese açık olmamalıysa özel olarak **baspinar99@gmail.com veya emr.pov@gmail.com** adresinden bildirin.
 
 Lütfen şunları ekleyin:
 

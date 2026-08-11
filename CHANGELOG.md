@@ -41,6 +41,42 @@ that break something else in the kit.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-08-11
+
+### Fixed
+
+- **Five API tests had been red for months because they hardcoded a collection
+  name.** They searched `"unidac"`, but the collection on this machine is
+  `"UniDAC 10.3"`; the endpoint returned `{"error": ...}` with no `total`/`hits`,
+  so the assertions died on `KeyError` and the failures were written off as "a
+  known old problem". This is the same rot that had hollowed out the golden set:
+  binding from code to a name someone can rename. `tests/test_api.py` now
+  resolves the collection at run time (largest by point count — deterministic and
+  most likely to satisfy any query), and `test_symbol_endpoints` likewise pulls
+  real type/function names from the live corpus instead of assuming
+  `TCRConnection`/`SplitString` exist. Tests skip cleanly when no collection has
+  data, so a bare checkout stays green. **The suite is now fully green: 178
+  passed, 0 failed** — verified against `Jedi`, a different corpus than the one
+  the assertions were originally written for, which is what makes the fix real
+  rather than a rename.
+- **The verification gate failed on its own documentation.** `tools/verify-kit.ps1`
+  searches for leftover `[FILL IN` markers, but flagged `docs/proje-haritasi.md`
+  and `CHANGELOG.md`, which only *describe* that check by quoting the marker in
+  backticks — a failure nobody could clear except by making the docs wrong. The
+  check now strips backtick-quoted spans before matching, so a marker written as
+  code is documentation and only a bare one is a real placeholder. Verified both
+  ways: the two false positives are gone and a freshly planted unquoted marker is
+  still caught.
+- **Shipped placeholders in the contributor and security docs.** `CONTRIBUTING.md`,
+  `SECURITY.md` and their `.tr-TR` counterparts pointed at
+  `[FILL IN: repo URL]/issues`, so every "report it here" link was broken —
+  including the security-disclosure link. All six now point at the real
+  repository.
+- **Both READMEs embedded an image that does not exist.** `docs/images/design-philosophy.png`
+  was never generated, so the section rendered a broken image. The embed was
+  removed; the section text and its generation prompt (`Prompts/image-prompts.md`,
+  Image 3) are untouched, so re-adding one line restores it once the asset exists.
+
 ## [1.2.0] - 2026-08-11
 
 ### Added

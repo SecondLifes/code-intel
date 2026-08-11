@@ -8,7 +8,7 @@ By participating in this project, you agree to abide by its [Code of Conduct](CO
 
 ### Reporting Bugs
 
-* Check the [issue tracker]([FILL IN: repo URL]/issues) to see if the bug has already been reported.
+* Check the [issue tracker](https://github.com/SecondLifes/code-intel/issues) to see if the bug has already been reported.
 * If not, open a new issue. Clearly describe the problem and include steps to reproduce it — for search-quality issues, include the exact query and collection; for indexing issues, include the language/file pattern.
 
 ### Suggesting Enhancements
@@ -87,5 +87,5 @@ Why: several pinned dependencies don't yet ship prebuilt Windows wheels for newe
 
 ## Communication
 
-* Use the [issue tracker]([FILL IN: repo URL]/issues) for bugs, questions, and proposals.
+* Use the [issue tracker](https://github.com/SecondLifes/code-intel/issues) for bugs, questions, and proposals.
 * Respect all contributors and maintainers — see [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

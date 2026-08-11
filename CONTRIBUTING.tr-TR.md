@@ -8,7 +8,7 @@ Bu projeye katılarak [Davranış Kuralları](CODE_OF_CONDUCT.md)'na uymayı kab
 
 ### Hata Bildirme
 
-* Hatanın daha önce bildirilip bildirilmediğini görmek için [issue takipçisini]([FILL IN: repo URL]/issues) kontrol edin.
+* Hatanın daha önce bildirilip bildirilmediğini görmek için [issue takipçisini](https://github.com/SecondLifes/code-intel/issues) kontrol edin.
 * Bildirilmemişse yeni bir issue açın. Sorunu net şekilde tanımlayın ve tekrar üretme adımlarını ekleyin — arama kalitesi sorunları için tam sorguyu ve koleksiyonu, indeksleme sorunları için dil/dosya desenini ekleyin.
 
 ### İyileştirme Önerme
@@ -87,5 +87,5 @@ Neden: pinlenmiş bağımlılıklardan bazıları daha yeni CPython sürümleri 
 
 ## İletişim
 
-* Hata, soru ve öneriler için [issue takipçisini]([FILL IN: repo URL]/issues) kullanın.
+* Hata, soru ve öneriler için [issue takipçisini](https://github.com/SecondLifes/code-intel/issues) kullanın.
 * Tüm katkıcılara ve bakımcılara saygı gösterin — bkz. [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

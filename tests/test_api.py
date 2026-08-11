@@ -33,6 +33,60 @@ QDRANT_UP = _qdrant_up()
 needs_qdrant = pytest.mark.skipif(not QDRANT_UP, reason="Qdrant ayakta değil — smoke testler atlandı")
 
 
+def _pick_collection() -> str:
+    """Testlerin üzerinde çalışacağı GERÇEK koleksiyon adını CANLI çözer.
+
+    KİLİTLENEN GERÇEK HATA (2026-08-11): bu testler koleksiyon adını `"unidac"`
+    diye SABİT yazıyordu, ama bu makinedeki gerçek ad `"UniDAC 10.3"`. Arama o
+    adı bulamayınca `{"error": ...}` dönüyor — içinde `total`/`hits` yok — ve
+    testler `d["total"]`'a eriştiği an `KeyError` ile patlıyordu. 5 test aylarca
+    kırmızıydı ve "bilinen eski sorun" diye geçiştiriliyordu.
+
+    Aynı çürüme golden set'te de vardı (bkz. tests/eval.py). Sabit koleksiyon
+    adı yazmak, adı değiştirilebilen bir şeye kod içinden bağlanmaktır; tek
+    kalıcı çözüm adı çalışma anında çözmek.
+
+    En ÇOK noktaya sahip koleksiyon seçilir: deterministik (koşular arası
+    değişmez) ve hangi sorgu gelirse gelsin ANN araması komşu döndürecek kadar
+    büyük olması en olası olan. Hiç koleksiyon yoksa boş döner ve ilgili testler
+    ATLANIR — çıplak bir checkout'ta kırmızı bırakmaz."""
+    try:
+        import urllib.parse
+        import urllib.request
+        d = json.loads(urllib.request.urlopen("http://127.0.0.1:6333/collections", timeout=3).read())
+        best, best_n = "", 0
+        for c in d["result"]["collections"]:
+            name = c["name"]
+            if name.startswith("_"):        # iç koleksiyonlar test verisi değildir
+                continue
+            try:
+                info = json.loads(urllib.request.urlopen(
+                    "http://127.0.0.1:6333/collections/" + urllib.parse.quote(name), timeout=3).read())
+                n = info["result"].get("points_count") or 0
+            except Exception:
+                n = 0
+            if n > best_n:
+                best, best_n = name, n
+        return best
+    except Exception:
+        return ""
+
+
+COLL = _pick_collection() if QDRANT_UP else ""
+needs_data = pytest.mark.skipif(not COLL, reason="Qdrant'ta veri içeren koleksiyon yok — veri gerektiren testler atlandı")
+
+
+def _first_name(client, kind: str, q: str = "a") -> str:
+    """Canlı koleksiyondan verilen türde GERÇEK bir sembol adı çeker.
+
+    `TCRConnection`/`SplitString` gibi tanımlayıcıları teste gömmek, koleksiyon
+    adını gömmekle aynı hatanın bir başka yüzüydü: başka bir korpusta o isimler
+    yok ve test, ucun bozukluğunu değil korpusun farklılığını raporlardı."""
+    hits = client.post("/api/search", json={"q": q, "collections": [COLL],
+                                            "top_k": 1, "kind": kind}).json().get("hits") or []
+    return (hits[0].get("name") or "").split(".")[-1] if hits else ""
+
+
 @pytest.fixture(scope="module")
 def client():
     from fastapi.testclient import TestClient
@@ -60,19 +114,20 @@ def test_vendored_sweetalert2_served_locally(client):
     assert b"sweetalert2" in r.content[:200].lower()
 
 
-@needs_qdrant
+@needs_data
 def test_search_basic_and_filters(client):
-    d = client.post("/api/search", json={"q": "split string", "collections": ["unidac"], "top_k": 5}).json()
+    d = client.post("/api/search", json={"q": "split string", "collections": [COLL], "top_k": 5}).json()
+    assert "error" not in d, d["error"]
     assert d["total"] > 0 and d["hits"]
     h = d["hits"][0]
     for key in ("collection", "score", "id", "unit", "name", "kind", "code", "why"):
         assert key in h
     # kind filtresi gerçekten filtrelemeli
-    d2 = client.post("/api/search", json={"q": "split string", "collections": ["unidac"],
+    d2 = client.post("/api/search", json={"q": "split string", "collections": [COLL],
                                            "top_k": 5, "kind": "method"}).json()
     assert d2["hits"] and all(h["kind"] == "method" for h in d2["hits"])
     # decl/impl dedup: aynı (unit, bare-isim) çifti hem decl hem method olarak dönmemeli
-    d3 = client.post("/api/search", json={"q": "split string", "collections": ["unidac"], "top_k": 20}).json()
+    d3 = client.post("/api/search", json={"q": "split string", "collections": [COLL], "top_k": 20}).json()
     seen = {}
     for h in d3["hits"]:
         key = (h["unit"], (h["name"] or "").split(".")[-1].lower())
@@ -80,22 +135,22 @@ def test_search_basic_and_filters(client):
         seen[key] = h["kind"]
 
 
-@needs_qdrant
+@needs_data
 def test_search_pagination_total_stable(client):
-    a = client.post("/api/search", json={"q": "connection", "collections": ["unidac"], "top_k": 5, "offset": 0}).json()
-    b = client.post("/api/search", json={"q": "connection", "collections": ["unidac"], "top_k": 5, "offset": 5}).json()
+    a = client.post("/api/search", json={"q": "connection", "collections": [COLL], "top_k": 5, "offset": 0}).json()
+    b = client.post("/api/search", json={"q": "connection", "collections": [COLL], "top_k": 5, "offset": 5}).json()
     assert a["total"] == b["total"]   # sayfalar arası total tutarlılığı (gerçek eski bug)
     assert [h["id"] for h in a["hits"]] != [h["id"] for h in b["hits"]]
 
 
-@needs_qdrant
+@needs_data
 def test_relations_and_chunk(client):
-    hit = client.post("/api/search", json={"q": "split string", "collections": ["unidac"],
+    hit = client.post("/api/search", json={"q": "split string", "collections": [COLL],
                                             "top_k": 1, "kind": "method"}).json()["hits"][0]
-    r = client.post("/api/relations", json={"collection": "unidac", "id": hit["id"]}).json()
+    r = client.post("/api/relations", json={"collection": COLL, "id": hit["id"]}).json()
     for key in ("calls", "called_by", "same_unit"):
         assert key in r
-    c = client.post("/api/mcp/get_chunk", json={"collection": "unidac", "id": hit["id"]}).json()
+    c = client.post("/api/mcp/get_chunk", json={"collection": COLL, "id": hit["id"]}).json()
     assert "truncated" in c and "source" in c and c["code"]
 
 
@@ -333,13 +388,21 @@ def test_git_update_status_idle_shape():
     assert (STATE.get("git_update_job") or {"phase": "idle"}).get("phase") in ("idle", "done", "running", "error", "starting")
 
 
-@needs_qdrant
+@needs_data
 def test_symbol_endpoints(client):
+    # Tip/fonksiyon adları da CANLI çekilir — sabit "TCRConnection"/"SplitString"
+    # başka bir korpusta yok ve test, ucun bozukluğunu değil korpus farkını
+    # raporlardı (koleksiyon adını gömmekle aynı hatanın diğer yüzü).
+    type_name = _first_name(client, "type", "connection class")
+    assert type_name, "koleksiyonda hiç 'type' chunk'ı yok"
     h = client.post("/api/mcp/get_type_hierarchy",
-                    json={"collection": "unidac", "type_name": "TCRConnection"}).json()
+                    json={"collection": COLL, "type_name": type_name}).json()
     assert "descendants" in h and isinstance(h["descendants"], list)
-    r = client.post("/api/mcp/find_references", json={"collection": "unidac", "name": "SplitString"}).json()
-    assert r["definitions"], "SplitString tanımı bulunmalıydı"
+
+    func_name = _first_name(client, "method", "split string")
+    assert func_name, "koleksiyonda hiç 'method' chunk'ı yok"
+    r = client.post("/api/mcp/find_references", json={"collection": COLL, "name": func_name}).json()
+    assert r["definitions"], f"{func_name} tanımı bulunmalıydı (aramadan geldi, var olmalı)"
 
 
 @needs_qdrant
@@ -744,7 +807,7 @@ def test_duplicates_start_concurrent_requests_reject_second(client, monkeypatch)
         results = [None, None]
         def _call(i):
             barrier.wait()
-            results[i] = client.post("/api/duplicates/start", json={"collection": "unidac"}).status_code
+            results[i] = client.post("/api/duplicates/start", json={"collection": COLL}).status_code
         t1 = threading.Thread(target=_call, args=(0,))
         t2 = threading.Thread(target=_call, args=(1,))
         t1.start(); t2.start(); t1.join(timeout=5); t2.join(timeout=5)

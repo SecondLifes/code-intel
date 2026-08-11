@@ -202,8 +202,6 @@ Binds to `127.0.0.1` by default; LAN exposure is opt-in via role-separated API k
 
 ## 🎯 Design & Philosophy
 
-![Design & Philosophy](docs/images/design-philosophy.png)
-
 **Verify, don't assume.** Every fix recorded in this codebase's git history — the SSRF restriction, the escaping fix, the atomic-import redesign, the check-then-set race fix — was proven with a test that fails against the old code and passes against the new, not just reasoned about and left untested. The same discipline extends to search ranking (`tests/eval.py`'s golden-query benchmark) and to answers themselves (both chat modes report Ollama's own truncation signal rather than presenting a silently cut-off response as complete). The deliberate tradeoff: slower to ship a fix than "looks right on read," in exchange for a codebase where "the tests pass" actually means something.
 
 ---

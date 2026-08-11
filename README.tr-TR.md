@@ -203,8 +203,6 @@ Varsayılan olarak `127.0.0.1`'e bağlanır; LAN'a açılma rol-ayrımlı API an
 
 ## 🎯 Tasarım ve Felsefe
 
-![Design & Philosophy](docs/images/design-philosophy.png)
-
 **Doğrula, varsayma.** Bu kod tabanının git geçmişinde kayıtlı her düzeltme — SSRF kısıtlaması, kaçış düzeltmesi, atomik-import yeniden tasarımı, check-then-set yarış düzeltmesi — sadece muhakeme edilip test edilmeden bırakılmadı, eski kodda BAŞARISIZ olan yeni kodda GEÇEN bir testle kanıtlandı. Aynı disiplin arama sıralamasına (`tests/eval.py`'nin altın-sorgu ölçütü) ve cevapların kendisine de uzanır (her iki sohbet modu da, sessizce kesilmiş bir cevabı eksiksizmiş gibi sunmak yerine Ollama'nın kendi kesilme sinyalini bildirir). Bilinçli ödünleşim: bir düzeltmeyi "okuyunca doğru görünüyor" demekten daha yavaş yayınlamak, karşılığında "testler geçti" ifadesinin gerçekten bir anlam taşıdığı bir kod tabanı.
 
 ---

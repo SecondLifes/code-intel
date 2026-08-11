@@ -21,7 +21,7 @@ Known accepted limitations for a single-operator local tool (not currently treat
 
 ## Reporting a Vulnerability
 
-If you find a security vulnerability — an endpoint that bypasses the role/localhost check above, a path traversal, an injection (SQL/command/prompt), a stored-XSS in the search/settings/manual UI, or a way to make the server issue an unintended outbound request (SSRF) — please report it via **[FILL IN: repo URL]/issues** using the `security` label, or privately at **baspinar99@gmail.com or emr.pov@gmail.com** if the issue shouldn't be public yet.
+If you find a security vulnerability — an endpoint that bypasses the role/localhost check above, a path traversal, an injection (SQL/command/prompt), a stored-XSS in the search/settings/manual UI, or a way to make the server issue an unintended outbound request (SSRF) — please report it via **https://github.com/SecondLifes/code-intel/issues** using the `security` label, or privately at **baspinar99@gmail.com or emr.pov@gmail.com** if the issue shouldn't be public yet.
 
 Please include:
 
