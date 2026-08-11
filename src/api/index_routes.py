@@ -28,6 +28,11 @@ def migrate_ids(collection: str):
 
 @router.post("/api/index/start")
 def index_start(r: IndexReq):
+    # Hedef koleksiyon adı ZORUNLU — boşsa iş hiç başlamamalı. Eskiden IndexReq
+    # varsayılanı "unidac" idi, yani alanı unutan bir istek o adda yeni bir
+    # koleksiyon yaratıp içine indeksliyordu (sessiz çöp veri).
+    if not r.collection.strip():
+        return JSONResponse({"error": "koleksiyon adı zorunlu"}, status_code=400)
     # TÜM aktif fazlar sayılmalı — "diffing" ve "linking" eksikti ve o fazlardayken
     # ikinci bir iş başlatılıp STATE üzerine yazılabiliyordu (dış analizde bulunan,
     # kodda doğrulanan gerçek yarış durumu). STATE_LOCK: kontrol+atama ATOMIK

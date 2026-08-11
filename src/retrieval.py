@@ -220,6 +220,31 @@ def _name_boost(query_tokens: set[str], name_tokens: set[str]) -> float:
     precision = inter / len(name_tokens)
     return 1.0 + (NAME_BOOST_MAX - 1.0) * coverage * (0.5 + 0.5 * precision)
 
+def resolve_collections(collections: list[str] | None) -> list[str]:
+    """Boş/verilmemiş koleksiyon listesini "iç olmayan TÜM koleksiyonlar"a çevirir.
+
+    NEDEN VAR (canlı doğrulandı, 2026-08-11): varsayılan `["unidac"]` diye SABİT
+    yazılmıştı ve o adda bir koleksiyon bu makinede hiç yok. Sonuç, testlerde
+    değil ÜRETİMDE bir hataydı — `collections` alanını göndermeyen her istemci
+    şunu alıyordu:
+        POST /api/search {"q":"split string"}
+        -> {"error": "... Collection `unidac` doesn't exist!"}
+    Aynı sabit `mcp-config.json`'ın `default_collections`'ında da vardı, yani
+    MCP sunucusunun — AI tarafının asıl yüzeyinin — varsayılanı da kırıktı.
+    Testler bunu maskeliyordu, çünkü hepsi `["unidac"]`'ı AÇIKÇA gönderiyordu.
+
+    Kullanıcı kararı: "belirtilmedi" = "hepsinde ara". Bu seçim BAYATLAYAMAZ —
+    koleksiyonlar eklenip silindikçe kendiliğinden doğru kalır; bir ada bağlanan
+    her varsayılan er ya da geç aynı çürümeye düşer.
+
+    Verilen liste boş değilse aynen döner: açık seçim her zaman kazanır."""
+    if collections:
+        return collections
+    try:
+        return [c.name for c in cl.get_collections().collections if c.name not in INTERNAL_COLLS]
+    except Exception:
+        return []
+
 def _dense_query(collection: str, dv: list[float], limit: int, flt=None):
     return cl.query_points(collection_name=collection, query=dv, using="dense", limit=limit,
                             with_payload=True, query_filter=flt).points
@@ -506,6 +531,11 @@ def search(q: str, collections: list[str], mode: str = "hybrid", top_k: int = 8,
     ANN arama olduğu için "korpustaki TÜM eşleşme sayısı" değildir) ve `has_more`
     döner."""
     t0 = time.time()
+    # Boş/verilmemiş liste = "iç olmayan TÜM koleksiyonlar" (bkz.
+    # resolve_collections: eski sabit varsayılan üretimde kırıktı).
+    collections = resolve_collections(collections)
+    if not collections:
+        return {"error": "Aranacak koleksiyon yok — önce bir indeks oluşturun."}
     # SORGU GENİŞLETME (opsiyonel, A2 pilotu): Türkçe sorguyu hızlı modelle EN
     # kod terimlerine çevirip yalnız BM25 koluna + isim-boost token'larına ekler
     # (dense zaten çok dilli — ona dokunulmaz). Başarısızlıkta sorgu aynen kalır.
@@ -1222,7 +1252,10 @@ def get_context_pack(task: str, collections: list[str] | None = None, token_budg
     bağlama eklenecek ikincil eşleşme sayısını belirler. 1-20 arası sınırlanır
     (0 = anlamsız, >20 hem token bütçesini hem yanıt süresini gereksiz şişirir)."""
     related_k = max(1, min(related_k, 20))
-    colls = collections or [c["name"] for c in list_collections()][:4]
+    # Aynı çözümleyici (tek kaynak); bağlam paketinde ilk 4 ile sınırlı kalır —
+    # paket token bütçeli olduğu için daha fazla koleksiyon taramak bütçeyi
+    # bölmekten başka işe yaramıyor.
+    colls = resolve_collections(collections)[:4]
     sr = search(task, colls, "hybrid", top_k=max(10, related_k + 1), rerank=True, log=False)
     if "error" in sr:
         return sr

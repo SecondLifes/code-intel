@@ -41,6 +41,41 @@ that break something else in the kit.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-08-11
+
+### Fixed
+
+- **Every request that omitted `collections` failed, in production.** The default
+  was hardcoded to `["unidac"]` — a collection that does not exist here — so
+  `POST /api/search {"q": "..."}` returned
+  `{"error": "... Collection \`unidac\` doesn't exist!"}`. The same stale constant
+  sat in `mcp-config.json`'s `default_collections` and in `src/mcp_server.py`,
+  meaning the MCP server's default — the AI-facing surface this project exists
+  for — was broken too. The test suite *masked* this: every test passed
+  `["unidac"]` explicitly, so the default was never exercised. An omitted list
+  now means "every non-internal collection" (`retrieval.resolve_collections`), a
+  choice that cannot go stale as collections are added and renamed. Regression
+  test: `test_search_without_collections_searches_all_of_them`, verified to fail
+  against the old default.
+- **A missing collection name silently created a junk collection.**
+  `IndexReq.collection` also defaulted to `"unidac"`, and `/api/index/start`
+  never validated it — so a request that forgot the field would *create* a
+  collection by that name and index real data into it. The same stale constant,
+  but on the write path, where it did damage rather than just erroring. The name
+  is now required and rejected with 400 when blank.
+  **Contract change:** clients that relied on the old default must now pass
+  `collection` explicitly. Nothing that legitimately worked before breaks — the
+  old default only ever produced a junk collection.
+- **Tests named a collection that looked real but was not.** The remaining
+  `"unidac"` references were in tests where the name is inert (a payload label,
+  or a monkeypatched path that never reaches Qdrant) or where its *absence* is
+  the point (the graceful-error path of `/api/impact`). They passed, but the name
+  implied a real collection and misled readers — and the `/api/impact` case was
+  only accidentally correct: had anyone created a collection called `unidac`, the
+  test would have silently stopped exercising the error path while staying green.
+  All now use a single `MISSING_COLL = "__no_such_collection__"`, and the
+  `/api/impact` test asserts up front that the name really is absent.
+
 ## [1.2.1] - 2026-08-11
 
 ### Fixed

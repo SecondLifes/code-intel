@@ -49,7 +49,7 @@ def load_config() -> dict:
     return {}
 
 CFG = load_config()
-DEFAULT_COLLECTIONS = CFG.get("default_collections", ["unidac"])
+DEFAULT_COLLECTIONS = CFG.get("default_collections") or []   # boş = iç olmayan TÜM koleksiyonlar (retrieval.resolve_collections)
 FAST_MODEL = CFG.get("fast_model", "gemma4:12b")
 DEEP_MODEL = CFG.get("deep_model", "qwen3.6")
 DOMAIN_MODELS = {k: v for k, v in CFG.get("domain_models", {}).items() if not k.startswith("$")}

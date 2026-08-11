@@ -32,7 +32,11 @@ except ImportError:
 class IndexReq(BaseModel):
     path: str = ""                    # boşsa: kayıtlı kaynak veya mevcut chunk dosyası kullanılır
     lib: str = ""                     # boşsa: collection adı
-    collection: str = "unidac"
+    # Varsayılan YOK (bilerek boş): eskiden "unidac" yazıyordu ve bu, alanı
+    # göndermeyen bir isteğin o adda ÇÖP BİR KOLEKSİYON YARATMASI demekti —
+    # arama tarafındaki aynı bayat sabitin daha zararlı hâli, çünkü burada
+    # yazma var. /api/index/start boş adı açıkça reddeder.
+    collection: str = ""
     vectors: list[str] = ["dense", "sparse"]   # bu çalıştırmada hesaplanacak vektör türleri
     device: str = "gpu"                        # gpu | cpu (yalnız dense için)
     patterns: str = "*.pas"                    # virgülle ayrılmış glob desen(ler)i — hangi dosyalar taransın

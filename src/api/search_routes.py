@@ -27,7 +27,7 @@ router = APIRouter()
 # ---------------- arama (birden fazla koleksiyonda birlikte aranabilir) ----------------
 # Çekirdek hibrit RRF arama mantığı retrieval.py'de — panel.py VE mcp_server.py ortak kullanır.
 class SearchReq(BaseModel):
-    q: str; collections: list[str] = ["unidac"]; mode: str = "hybrid"; top_k: int = 8; offset: int = 0
+    q: str; collections: list[str] = []; mode: str = "hybrid"; top_k: int = 8; offset: int = 0
     kind: str = ""      # "" | method | decl | type
     unit: str = ""      # dosya yolu alt-dizesi filtresi (örn. "Providers/")
     rerank: bool = False
@@ -119,7 +119,7 @@ def _sanitize_ollama_url(url: str, trusted: bool) -> str:
     return f"{p.scheme}://{p.netloc}"
 
 class AskReq(BaseModel):
-    q: str; collections: list[str] = ["unidac"]; mode: str = "hybrid"; model: str = ""; lang: str = "tr"
+    q: str; collections: list[str] = []; mode: str = "hybrid"; model: str = ""; lang: str = "tr"
     # çok turlu sohbet: istemci önceki turları [{"q":..., "a":...}, ...] olarak
     # gönderir — sunucu tarafında oturum TUTULMAZ (stateless), geçmişin sahibi istemcidir
     history: list[dict] = []
@@ -319,7 +319,7 @@ def section_to_hit(s: dict) -> dict:
 
 
 class ResearchReq(BaseModel):
-    q: str; collections: list[str] = ["unidac"]; model: str = ""; lang: str = "tr"
+    q: str; collections: list[str] = []; model: str = ""; lang: str = "tr"
     token_budget: int = 6000
     related_k: int = 5   # 2. tur, Sıra 6 (kullanıcı): eskiden sabit 5 idi, artık istemci seçebiliyor
     ollama_url: str = ""   # 3. tur, Sıra 6 (kullanıcı) — bkz. AskReq.ollama_url'deki not

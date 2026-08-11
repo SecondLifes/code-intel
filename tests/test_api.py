@@ -76,6 +76,16 @@ COLL = _pick_collection() if QDRANT_UP else ""
 needs_data = pytest.mark.skipif(not COLL, reason="Qdrant'ta veri içeren koleksiyon yok — veri gerektiren testler atlandı")
 
 
+# Koleksiyon adının SONUCU ETKİLEMEDİĞİ testler için tek, niyeti açık ad.
+# İki durumu birden kapsar: (a) adın YOKLUĞU testin konusu (zarif hata yolu),
+# (b) ad yalnızca payload'a yazılan etiket ya da monkeypatch'li bir yolda hiç
+# Qdrant'a ulaşmıyor. Eskiden buralarda "unidac" yazıyordu; gerçek bir
+# koleksiyonmuş gibi durduğu için sonraki okuyucuya "burada veri lazım" diye
+# yalan söylüyordu — ve (a) durumunda testin doğruluğu KAZARA idi: biri o adda
+# bir koleksiyon oluştursa test sessizce hata yolunu sınamayı bırakırdı.
+MISSING_COLL = "__no_such_collection__"
+
+
 def _first_name(client, kind: str, q: str = "a") -> str:
     """Canlı koleksiyondan verilen türde GERÇEK bir sembol adı çeker.
 
@@ -136,6 +146,34 @@ def test_search_basic_and_filters(client):
 
 
 @needs_data
+def test_search_without_collections_searches_all_of_them(client):
+    """KİLİTLENEN GERÇEK HATA (2026-08-11): `collections` alanının varsayılanı
+    `["unidac"]` diye SABİT yazılmıştı ve o adda bir koleksiyon yok. Bu testlerde
+    değil ÜRETİMDE bir hataydı — alanı göndermeyen HER istemci şunu alıyordu:
+
+        POST /api/search {"q": "split string"}
+        -> {"error": "... Collection `unidac` doesn't exist!"}
+
+    Aynı sabit `mcp-config.json`'ın `default_collections`'ında da vardı, yani MCP
+    sunucusunun (AI tarafının asıl yüzeyi) varsayılanı da kırıktı. Testler bunu
+    MASKELİYORDU: hepsi `["unidac"]`'ı açıkça gönderdiği için varsayılan hiç
+    çalıştırılmıyordu. Artık boş/verilmemiş liste "iç olmayan TÜM koleksiyonlar"
+    demek (retrieval.resolve_collections) — bu seçim bayatlayamaz."""
+    d = client.post("/api/search", json={"q": "split string", "top_k": 5}).json()
+    assert "error" not in d, f"varsayilan koleksiyon cozumu kirik: {d.get('error')}"
+    assert d["hits"], "varsayilan ile arama sonuc dondurmedi"
+
+
+@needs_qdrant
+def test_index_start_rejects_an_empty_collection_name(client):
+    """IndexReq.collection varsayılanı da "unidac" idi — ama burada YAZMA var:
+    alanı unutan bir istek o adda yeni bir koleksiyon yaratıp içine indeksliyordu
+    (sessiz çöp veri). Artık ad zorunlu."""
+    r = client.post("/api/index/start", json={"path": "C:/yok", "collection": "   "})
+    assert r.status_code == 400 and "error" in r.json()
+
+
+@needs_data
 def test_search_pagination_total_stable(client):
     a = client.post("/api/search", json={"q": "connection", "collections": [COLL], "top_k": 5, "offset": 0}).json()
     b = client.post("/api/search", json={"q": "connection", "collections": [COLL], "top_k": 5, "offset": 5}).json()
@@ -156,10 +194,10 @@ def test_relations_and_chunk(client):
 
 @needs_qdrant
 def test_feedback_and_analytics(client):
-    ok = client.post("/api/feedback", json={"collection": "unidac", "id": 1, "q": "__apitest",
+    ok = client.post("/api/feedback", json={"collection": MISSING_COLL, "id": 1, "q": "__apitest",
                                              "verdict": "up", "name": "T"}).json()
     assert ok.get("ok") is True
-    bad = client.post("/api/feedback", json={"collection": "unidac", "id": 1, "q": "x", "verdict": "hmm"})
+    bad = client.post("/api/feedback", json={"collection": MISSING_COLL, "id": 1, "q": "x", "verdict": "hmm"})
     assert bad.status_code == 400
     a = client.get("/api/analytics").json()
     for key in ("searches", "zero_queries", "top_queries", "feedback"):
@@ -366,7 +404,7 @@ def test_middleware_role_gate_pure():
 @needs_qdrant
 def test_profile_kaynak_validation_and_clearing(client):
     # profile_set koleksiyonun GERÇEKTEN var olmasını istemez (_index_profiles
-    # bağımsız bir kayıt) — gerçek "unidac" profilini kirletmemek için sahte ad.
+    # bağımsız bir kayıt) — gerçek bir koleksiyonun profilini kirletmemek için sahte ad.
     coll = "__test_profile_kaynak"
     bad = client.post("/api/profile", json={"collection": coll, "kaynak": "gecersiz-deger"})
     assert bad.status_code == 400
@@ -407,8 +445,12 @@ def test_symbol_endpoints(client):
 
 @needs_qdrant
 def test_impact_requires_git(client):
-    # unidac'ın kaynak yolu git deposu değil (veya yok) — zarif hata bekleriz, 500 değil
-    r = client.get("/api/impact", params={"collection": "unidac"})
+    # Var OLMAYAN bir koleksiyon için zarif hata bekleriz, 500 değil.
+    # Adın gerçekten yok olduğu ÖNCE doğrulanır: biri o adda bir koleksiyon
+    # oluşturursa test sessizce hata yolunu sınamayı bırakır ve yanlış sebeple
+    # yeşil yanardı (sessiz yeşil, kırmızıdan kötüdür).
+    assert MISSING_COLL not in [c["name"] for c in client.get("/api/health").json()["collections"]],         f"{MISSING_COLL} gercekten var — bu test artik hata yolunu sinamiyor"
+    r = client.get("/api/impact", params={"collection": MISSING_COLL})
     assert r.status_code in (200, 400)
     assert "error" in r.json() or "changed_units" in r.json()
 
@@ -441,11 +483,11 @@ def test_ask_stream_sse_envelope_cached_answer(client):
     _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent / "src"))
     from api import search_routes
     import retrieval
-    fake_req = search_routes.AskReq(q="__sse_cache_test_query__", collections=["unidac"], model="test-model")
+    fake_req = search_routes.AskReq(q="__sse_cache_test_query__", collections=[MISSING_COLL], model="test-model")
     search_routes._ans_put(fake_req, "önbellekten test yanıtı", [], 0)
     key = search_routes._ans_key(fake_req)
     try:
-        r = client.post("/api/ask/stream", json={"q": "__sse_cache_test_query__", "collections": ["unidac"], "model": "test-model"})
+        r = client.post("/api/ask/stream", json={"q": "__sse_cache_test_query__", "collections": [MISSING_COLL], "model": "test-model"})
         assert r.status_code == 200
         assert "event: meta\ndata: " in r.text
         assert '"cached": true' in r.text
@@ -486,7 +528,7 @@ def test_research_stream_sse_envelope_on_context_pack_exception(client, monkeypa
     def _boom(*a, **kw):
         raise RuntimeError("qdrant bağlantısı koptu (taklit)")
     monkeypatch.setattr(search_routes.retrieval, "get_context_pack", _boom)
-    r = client.post("/api/research/stream", json={"q": "test", "collections": ["unidac"]})
+    r = client.post("/api/research/stream", json={"q": "test", "collections": [MISSING_COLL]})
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/event-stream")
     assert "event: error\ndata: " in r.text
@@ -511,7 +553,7 @@ def test_research_stream_passes_related_k_through(client, monkeypatch):
         captured["related_k"] = related_k
         return {"task": task, "collections": collections or [], "sections": [], "omitted": []}
     monkeypatch.setattr(search_routes.retrieval, "get_context_pack", _fake_pack)
-    r = client.post("/api/research/stream", json={"q": "test", "collections": ["unidac"], "related_k": 12})
+    r = client.post("/api/research/stream", json={"q": "test", "collections": [MISSING_COLL], "related_k": 12})
     assert r.status_code == 200
     assert captured["related_k"] == 12
     # boş sections -> "eşleşme yok" mesajıyla düzgün biter (hata değil)
@@ -542,7 +584,7 @@ def test_research_stream_reports_truncation_from_done_reason(client, monkeypatch
             yield b'{"response":"","done":true,"done_reason":"length"}\n'
     monkeypatch.setattr(search_routes.urllib.request, "urlopen", lambda *a, **kw: _FakeResp())
 
-    r = client.post("/api/research/stream", json={"q": "test", "collections": ["unidac"]})
+    r = client.post("/api/research/stream", json={"q": "test", "collections": [MISSING_COLL]})
     assert r.status_code == 200
     assert '"truncated": true' in r.text
 
@@ -565,7 +607,7 @@ def test_research_stream_no_truncation_flag_on_natural_stop(client, monkeypatch)
             yield b'{"response":"","done":true,"done_reason":"stop"}\n'
     monkeypatch.setattr(search_routes.urllib.request, "urlopen", lambda *a, **kw: _FakeResp())
 
-    r = client.post("/api/research/stream", json={"q": "test", "collections": ["unidac"]})
+    r = client.post("/api/research/stream", json={"q": "test", "collections": [MISSING_COLL]})
     assert r.status_code == 200
     assert '"truncated": false' in r.text
 
@@ -598,7 +640,7 @@ def test_research_stream_meta_name_strips_redundant_unit_suffix(client, monkeypa
             yield b'{"response":"x","done":true,"done_reason":"stop"}\n'
     monkeypatch.setattr(search_routes.urllib.request, "urlopen", lambda *a, **kw: _FakeResp())
 
-    r = client.post("/api/research/stream", json={"q": "test", "collections": ["unidac"]})
+    r = client.post("/api/research/stream", json={"q": "test", "collections": [MISSING_COLL]})
     assert r.status_code == 200
     meta_line = next(line for line in r.text.split("\n") if line.startswith("data: ") and '"hits"' in line)
     hits = json.loads(meta_line[len("data: "):])["hits"]
@@ -632,10 +674,10 @@ def test_research_stream_uses_custom_ollama_url_when_provided(client, monkeypatc
         return _FakeResp()
     monkeypatch.setattr(search_routes.urllib.request, "urlopen", _fake_urlopen)
 
-    client.post("/api/research/stream", json={"q": "test", "collections": ["unidac"], "ollama_url": "http://10.0.0.5:11500"})
+    client.post("/api/research/stream", json={"q": "test", "collections": [MISSING_COLL], "ollama_url": "http://10.0.0.5:11500"})
     assert captured["url"] == "http://10.0.0.5:11500/api/generate"
 
-    client.post("/api/research/stream", json={"q": "test", "collections": ["unidac"]})
+    client.post("/api/research/stream", json={"q": "test", "collections": [MISSING_COLL]})
     assert captured["url"] == search_routes.OLLAMA + "/api/generate"   # boşsa sunucu varsayılanı
 
 
@@ -709,7 +751,7 @@ def test_compare_returns_parsed_rows_from_llm_json(client, monkeypatch):
     monkeypatch.setattr(search_routes.urllib.request, "urlopen", lambda *a, **kw: _FakeResp())
 
     hits = [
-        {"name": "Split", "unit": "StrUtils.pas", "collection": "unidac", "line_start": 10, "code": "function Split..."},
+        {"name": "Split", "unit": "StrUtils.pas", "collection": MISSING_COLL, "line_start": 10, "code": "function Split..."},
         {"name": "SplitFast", "unit": "FastStr.pas", "collection": "Jedi", "line_start": 20, "code": "function SplitFast..."},
     ]
     r = client.post("/api/compare", json={"q": "string split", "hits": hits})
