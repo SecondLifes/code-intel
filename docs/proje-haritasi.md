@@ -44,7 +44,7 @@ Kalan stack-özgü kurallar (dependency-pin disiplini, MCP/REST paritesi, reinde
 |---|---|
 | `review.md` | `/review` komutu — CodeIntel'in gerçek kontrol listesiyle (route/service ayrımı, MCP/REST paritesi, reindex atomicity) dolduruldu. |
 
-### `.agents/skills/` — 11 klasör
+### `.agents/skills/` — 12 klasör
 
 | Klasör | Kaynak | Ne işe yarar |
 |---|---|---|
