@@ -471,6 +471,28 @@ def compare(r: CompareReq, request: Request):
     saved = retrieval.save_compare_scores(rows, r.hits, r.q)
     return {"rows": rows, "model": mdl, "scores_saved": saved}
 
+# ---------------- karşılaştırma puanlarını görüntüleme/sıfırlama ----------------
+# Puan sıralamayı etkilediği için GERİ ALINABİLİR olmalı: yanlış bir LLM tahmini
+# bir chunk'ı aşağı ittiyse, kullanıcı onu görüp silebilmeli. Yeniden
+# karşılaştırma üretip üzerine yazmak tek çare olmamalı.
+@router.get("/api/compare/scores")
+def compare_scores():
+    rows = retrieval.list_compare_scores()
+    return {"scores": rows, "total": len(rows), "weight": retrieval.CMP_SCORE_WEIGHT,
+            "neutral": retrieval.CMP_SCORE_NEUTRAL}
+
+class CmpScoreDeleteReq(BaseModel):
+    collection: str = ""; id: int | None = None
+    all: bool = False   # hepsini sil (açık onay istemcide alınır)
+
+@router.post("/api/compare/scores/delete")
+def compare_scores_delete(r: CmpScoreDeleteReq):
+    if r.all:
+        return {"deleted": retrieval.clear_compare_scores(), "scope": "all"}
+    if not r.collection or r.id is None:
+        return JSONResponse({"error": "collection ve id gerekli (ya da all=true)"}, status_code=400)
+    return {"deleted": retrieval.delete_compare_score(r.collection, r.id), "scope": "one"}
+
 # ---------------- arama sonucu geri bildirimi (👍/👎) ----------------
 class FeedbackReq(BaseModel):
     collection: str; id: int; q: str = ""; verdict: str; name: str = ""

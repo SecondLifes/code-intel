@@ -404,6 +404,49 @@ def save_compare_scores(rows: list[dict], hits: list[dict], q: str = "") -> int:
     except Exception:
         return 0
 
+def list_compare_scores() -> list[dict]:
+    """Saklanan tüm puanlar (en yeni önce). Puan GERİ ALINABİLİR olmalı: yanlış
+    bir LLM tahmini bir chunk'ı aşağı ittiyse, kullanıcının onu görüp
+    silebileceği bir yer gerekir. Yalnız sonuç kartındaki düğme yetmez — düşük
+    puan alan chunk sonuçlarda görünmeyebilir, yani tam da düzeltilmesi gereken
+    kayıt erişilemez hâle gelirdi."""
+    out = []
+    try:
+        if not cl.collection_exists(CMPSCORE_COLL):
+            return []
+        page = None
+        while True:
+            batch, page = cl.scroll(CMPSCORE_COLL, limit=1000, offset=page, with_payload=True)
+            out.extend(dict(p.payload) for p in batch)
+            if page is None:
+                break
+    except Exception:
+        return []
+    return sorted(out, key=lambda x: x.get("date") or "", reverse=True)
+
+def _drop_compare_scores(selector) -> int:
+    """Silme işinin ORTAK çekirdeği — tek kayıt ve 'hepsi' aynı koda basar
+    (önbellek geçersizleştirmeyi birinde yapıp diğerinde unutmak, isim-boost'un
+    iki yere kopyalanmasıyla aynı sınıftan bir hata olurdu)."""
+    global _cmp_cache_at
+    try:
+        if not cl.collection_exists(CMPSCORE_COLL):
+            return 0
+        before = len(list_compare_scores())
+        cl.delete(CMPSCORE_COLL, points_selector=selector)
+        _cmp_cache_at = 0.0   # önbelleği geçersiz kıl — silme hemen etkili olsun
+        return before - len(list_compare_scores())
+    except Exception:
+        return 0
+
+def delete_compare_score(collection: str, chunk_id: int) -> int:
+    """Tek bir chunk'ın puanını siler; o chunk anında puansız (nötr) hâle döner."""
+    return _drop_compare_scores(models.PointIdsList(points=[_cmp_point_id(collection, int(chunk_id))]))
+
+def clear_compare_scores() -> int:
+    """Tüm puanları siler — sıralama puan hiç üretilmemiş hâline döner."""
+    return _drop_compare_scores(models.FilterSelector(filter=models.Filter()))
+
 def _cmp_scores() -> dict[tuple[str, int], float]:
     """(koleksiyon, chunk_id) -> birleşik puan (1-10). Tümü belleğe alınır:
     puanlar elle üretiliyor (her sorguda değil), yani sayıları küçük kalır ve

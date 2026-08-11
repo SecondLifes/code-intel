@@ -549,6 +549,22 @@ function whyText(w){
   if(w.cmp_score!==undefined)p.push(T('puan ','score ')+w.cmp_score+'/10 ×'+w.cmp_boost);
   return p.join(' · ');
 }
+// Puanı geri al (kullanıcı isteği): yanlış bir LLM tahmini bir sonucu aşağı
+// ittiyse tek çare yeniden karşılaştırma üretip üzerine yazmak olmamalı.
+// Düğme YALNIZCA puanı olan kartta çizilir (bkz. srcCard), yani görünürlüğü
+// kendi başına "bu sonuç puanlanmış" bilgisini de veriyor.
+async function resetCmpScore(id,collection,btn){
+  const old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
+  try{
+    const r=await(await fetch('/api/compare/scores/delete',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({collection,id:+id})})).json();
+    if(r.error){await ciError(r.error);btn.disabled=false;btn.innerHTML=old;return;}
+    // Sıralama ancak yeni bir aramada değişir — düğmeyi "silindi"de bırakıp
+    // yanıltmamak için durum açıkça yazılıyor.
+    btn.innerHTML='✓ '+T('puan silindi','score deleted');
+    btn.title=T('Etkisi bir sonraki aramada görünür','Effect appears on the next search');
+  }catch(e){await ciError(e);btn.disabled=false;btn.innerHTML=old;}
+}
 async function sendFeedback(id,collection,name,verdict,btn){
   btn.disabled=true;const old=btn.textContent;
   try{
@@ -580,6 +596,7 @@ function srcCard(h,i){
       <button onclick="reveal('${h.id}','${escJs(h.collection)}','file',this)">📄 ${T('Dosyayı Aç','Open File')}</button>
       <button onclick="reveal('${h.id}','${escJs(h.collection)}','folder',this)">📂 ${T('Klasörü Aç','Open Folder')}</button>
       <button onclick="showInBrowser('${h.id}','${escJs(h.collection)}',this,${h.line_start||0},'${escJs(hljsLang)}')">🌐 ${T('Tarayıcıda Göster','Show in Browser')}</button>
+      ${h.why&&h.why.cmp_score!==undefined?`<button onclick="resetCmpScore('${h.id}','${escJs(h.collection)}',this)" title="${T('Bu sonucun Stabilite/Performans puanını sil — sıralamadaki etkisi kalkar','Delete this result’s stability/performance score — its ranking effect is removed')}">♻️ ${T('Puanı sıfırla','Reset score')} (${h.why.cmp_score})</button>`:''}
       <button title="${T('İyi sonuç','Good result')}" onclick="sendFeedback('${h.id}','${escJs(h.collection)}','${escJs(h.name)}','up',this)">👍</button>
       <button title="${T('Alakasız sonuç','Irrelevant result')}" onclick="sendFeedback('${h.id}','${escJs(h.collection)}','${escJs(h.name)}','down',this)">👎</button>
       <button class="more" onclick="tog('${h.id}')">${T('genişlet ▾','expand ▾')}</button>

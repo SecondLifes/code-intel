@@ -41,6 +41,23 @@ that break something else in the kit.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-08-11
+
+### Added
+
+- **Comparison-table scores can now be undone.** Scores influence ranking, so
+  leaving "generate a new comparison and overwrite it" as the only correction
+  path meant a wrong model guess was effectively permanent. A result card whose
+  hit carries a score now shows a "Puanı sıfırla" button (and only then — its
+  presence doubles as the signal that this result *is* scored), and Settings
+  gained a "Stabilite/Performans Puanları" section listing every stored score
+  with per-row reset and a confirmed "Tümünü Sıfırla". The list exists
+  deliberately: a chunk pushed *down* by a low score may not appear in results
+  at all, so a card-only button would leave exactly the record that needs fixing
+  unreachable. Deleting invalidates the score cache immediately rather than
+  waiting out its TTL, so the next search is already unaffected.
+  New endpoints: `GET /api/compare/scores`, `POST /api/compare/scores/delete`.
+
 ## [1.1.0] - 2026-08-11
 
 ### Added

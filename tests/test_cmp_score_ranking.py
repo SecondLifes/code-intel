@@ -25,14 +25,18 @@ import pytest
 
 import retrieval
 from retrieval import (CMP_SCORE_NEUTRAL, CMP_SCORE_WEIGHT, _cmp_multiplier,
-                       _cmp_point_id, save_compare_scores)
+                       _cmp_point_id, _cmp_scores, clear_compare_scores,
+                       delete_compare_score, list_compare_scores,
+                       save_compare_scores)
 
 
 class FakeQdrant:
-    """upsert edilen noktaları yakalar — gerçek sunucu gerekmez."""
+    """upsert/scroll/delete'i bellekte modelleyen sahte istemci — gerçek sunucu
+    gerekmez, ama silme testleri gerçek çağrı şeklini (points_selector) kullanır."""
 
     def __init__(self):
-        self.points = []
+        self.points = []        # upsert çağrılarının HAM kaydı (id tekrarı dahil)
+        self.store = {}         # id -> point (gerçek koleksiyon durumu)
         self.created = []
 
     def collection_exists(self, name):
@@ -43,6 +47,19 @@ class FakeQdrant:
 
     def upsert(self, name, points):
         self.points.extend(points)
+        for p in points:
+            self.store[p.id] = p
+
+    def scroll(self, name, limit=1000, offset=None, with_payload=True, **kw):
+        return list(self.store.values()), None
+
+    def delete(self, name, points_selector=None):
+        ids = getattr(points_selector, "points", None)
+        if ids:                                   # PointIdsList — tek/birkaç kayıt
+            for i in ids:
+                self.store.pop(i, None)
+        else:                                     # FilterSelector(boş filtre) — hepsi
+            self.store.clear()
 
 
 @pytest.fixture
@@ -125,6 +142,51 @@ def test_bogus_row_index_is_skipped_not_crashed(fake_cl):
             {"i": 2, "stability": 7, "performance": 7}]
     assert save_compare_scores(rows, HITS) == 1
     assert fake_cl.points[0].payload["chunk_id"] == 222
+
+
+# ---------------- puanı geri alma (kullanıcı isteği) ----------------
+# Puan sıralamayı etkilediği için geri alınabilir OLMALI: yanlış bir LLM tahmini
+# bir chunk'ı aşağı ittiyse, tek çare "yeniden karşılaştırma üretip üzerine
+# yazmak" olmamalı.
+
+def test_deleting_one_score_leaves_the_others_alone(fake_cl):
+    save_compare_scores([{"i": 1, "stability": 9, "performance": 9},
+                         {"i": 2, "stability": 2, "performance": 2}], HITS)
+    assert delete_compare_score("mORMot2", 111) == 1
+    remaining = [(s["collection"], s["chunk_id"]) for s in list_compare_scores()]
+    assert remaining == [("mORMot2", 222)]
+
+
+def test_deleted_score_stops_affecting_ranking_immediately(fake_cl):
+    """Silme ÖNBELLEĞİ de geçersiz kılmalı — yoksa kullanıcı sildiğini görür
+    ama sıralama TTL dolana kadar eski puanla çalışmaya devam ederdi."""
+    save_compare_scores([{"i": 1, "stability": 10, "performance": 10}], HITS)
+    assert _cmp_scores().get(("mORMot2", 111)) == 10.0
+    delete_compare_score("mORMot2", 111)
+    assert ("mORMot2", 111) not in _cmp_scores()
+
+
+def test_clearing_returns_ranking_to_its_no_scores_state(fake_cl):
+    save_compare_scores([{"i": 1, "stability": 9, "performance": 9},
+                         {"i": 2, "stability": 3, "performance": 3}], HITS)
+    assert clear_compare_scores() == 2
+    assert list_compare_scores() == [] and _cmp_scores() == {}
+
+
+def test_deleting_a_score_that_does_not_exist_is_harmless(fake_cl):
+    save_compare_scores([{"i": 1, "stability": 9, "performance": 9}], HITS)
+    assert delete_compare_score("mORMot2", 999999) == 0
+    assert len(list_compare_scores()) == 1
+
+
+def test_delete_never_raises_when_qdrant_is_down(monkeypatch):
+    class Broken:
+        def collection_exists(self, *a, **k):
+            raise RuntimeError("qdrant yok")
+    monkeypatch.setattr(retrieval, "cl", Broken())
+    assert delete_compare_score("c", 1) == 0
+    assert clear_compare_scores() == 0
+    assert list_compare_scores() == []
 
 
 def test_saving_never_raises_when_qdrant_is_down(monkeypatch):
