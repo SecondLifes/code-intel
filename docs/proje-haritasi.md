@@ -44,11 +44,11 @@ Kalan stack-özgü kurallar (dependency-pin disiplini, MCP/REST paritesi, reinde
 |---|---|
 | `review.md` | `/review` komutu — CodeIntel'in gerçek kontrol listesiyle (route/service ayrımı, MCP/REST paritesi, reindex atomicity) dolduruldu. |
 
-### `.agents/skills/` — 12 klasör
+### `.agents/skills/` — 13 klasör
 
 | Klasör | Kaynak | Ne işe yarar |
 |---|---|---|
-| `python/`, `rad-prompt-studio/`, `rad-skill-finder/`, `rad-web-scraping/` | workspace `.claude/skills/` bundle | Genel Python mühendisliği, beş-mercek sistem analizi, skill/MCP keşfi, web scraping |
+| `python/`, `rad-prompt-studio/`, `rad-skill-finder/`, `rad-web-scraping/`, `rad-code-fix/` | workspace `.claude/skills/` bundle | Genel Python mühendisliği, beş-mercek sistem analizi, skill/MCP keşfi, web scraping, ölçülü bütün-dosya kod denetimi/onarımı |
 | `fastapi/` | `fastapi/fastapi@fastapi` (resmi, npx skills) | FastAPI routing/DI/serialization |
 | `qdrant-clients-sdk/`, `qdrant-search-quality/`, `qdrant-performance-optimization/`, `qdrant-monitoring/`, `qdrant-scaling/`, `qdrant-deployment-options/` | `qdrant/skills` (resmi org, npx skills) | Qdrant client kullanımı, arama kalitesi, performans, izleme, ölçekleme, dağıtım |
 | `python-mcp-server-generator/` | `github/awesome-copilot` (npx skills) | MCP sunucusu tasarımı — `src/mcp_server.py`'nin 17-tool yüzeyiyle doğrudan ilgili |
