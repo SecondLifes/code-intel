@@ -249,13 +249,16 @@ $placeholderHits = @(
         # and matched nothing -- the check reported a clean scaffold that is in
         # fact full of placeholders. Literal pattern, literal match.
         Select-String -Pattern '[FILL IN' -SimpleMatch |
-        # A marker inside backticks is documentation ABOUT the marker, not a
-        # placeholder someone forgot to fill. Without this, the gate flagged the
-        # two files that merely DESCRIBE this very check (docs/proje-haritasi.md
-        # and CHANGELOG.md, both writing `[FILL IN` in code quotes) -- a failure
-        # nobody could ever clear except by making the docs wrong. Backtick-
-        # quoted spans are stripped first; only a marker surviving that is real.
-        Where-Object { ($_.Line -replace '`[^`]*`', '').Contains('[FILL IN') }
+        # A bare `[FILL IN` in code quotes -- no closing bracket -- is prose
+        # ABOUT this marker, not a placeholder someone forgot to fill. Without
+        # this, the gate flagged the very files that DESCRIBE this check
+        # (docs/proje-haritasi.md and CHANGELOG.md in nearly every kit): a
+        # failure nobody could clear except by making the docs wrong.
+        # Deliberately narrow. An earlier fix stripped EVERY backtick span,
+        # which also hid real placeholders written as `[FILL IN: ...]` --
+        # blank-scaffold's docs/ai-ignore-strategy.md carries exactly one.
+        # Only the closing-bracket-less documentation form is dropped.
+        Where-Object { ($_.Line -replace '`\[FILL IN`', '').Contains('[FILL IN') }
 )
 if ($placeholderHits.Count -gt 0) {
     $shown = $placeholderHits | Select-Object -First 20 | ForEach-Object {
