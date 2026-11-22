@@ -7,7 +7,7 @@
 
 [![🇹🇷 Türkçe ](https://img.shields.io/badge/Turkish-Türkiye-red)](README.tr-TR.md)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
-[![Python](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.12--3.14-blue?logo=python)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-panel%20%2B%20API-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
 [![Qdrant](https://img.shields.io/badge/Qdrant-hybrid%20search-DC244C)](https://qdrant.tech/)
 [![Ollama](https://img.shields.io/badge/Ollama-local%20LLM-000000)](https://ollama.com/)
@@ -158,7 +158,7 @@ code-intel/
 
 ## 🔧 Ön Koşullar
 
-- **Python 3.12 veya 3.13** — daha yenisi DEĞİL. Pinlenmiş bağımlılıkların (`numpy`, `onnxruntime-gpu`, `grpcio`, `lxml`, `mmh3`...) 3.14+ için henüz hazır Windows wheel'i yok, çok yeni bir yorumlayıcı kurulumda derleyici hatasıyla patlar. `tools/install.ps1` bunu sizin için kontrol eder. Tam açıklama için CONTRIBUTING.tr-TR.md "Desteklenen Python sürümleri"ne bakın.
+- **Python 3.12, 3.13 veya 3.14** (önerilen: 3.14) — 3.15 DEĞİL. `onnxruntime` (CPU ve GPU), `py-rust-stemmers` ve `tree-sitter` için 3.15'e hazır Windows wheel'i henüz yok, çok yeni bir yorumlayıcı kurulumda patlar. `tools/install.ps1` bunu sizin için kontrol eder. Tam açıklama için CONTRIBUTING.tr-TR.md "Desteklenen Python sürümleri"ne bakın.
 - **Qdrant** (`qdrant-bin/` altında paketlenmiş ikili, ya da kendi kurulumunuz)
 - **Ollama** — sohbet, derin araştırma, açıklamalar, çeviri ve karşılaştırma tablosu için. Bu makinede yerel, ya da ağınızdaki uzak bir sunucu — `tools/install.ps1` hangisini istediğinizi sorar. (Aşağıdaki GPU/CPU seçiminden BAĞIMSIZDIR — embedding/reranking, Ollama nerede çalışırsa çalışsın her zaman yerelde çalışır.)
 - **PowerShell 7+ (`pwsh`)** — `tools/*.ps1` PowerShell script'leridir (Windows-öncelikli; Python/FastAPI çekirdeğinin kendisi platform-bağımsızdır)

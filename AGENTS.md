@@ -113,7 +113,7 @@ stack would actually flag.
 
 ## Language and Stack
 
-- **Language:** Python ≥3.12
+- **Language:** Python 3.12–3.14 (3.14 recommended; not 3.15 — `onnxruntime` has no cp315 wheels)
 - **Runtime/Platform:** system-installed Python — **never a project-local `.venv`/`uv`**. `uv`'s trampoline executables and `.venv/Scripts/python.exe` are unsigned, freshly-copied/portable binaries that trigger antivirus false positives (Trojan) on some engines; a long-installed system Python avoids this. See `CONTRIBUTING.md`'s "Antivirüs uyarıları".
 - **Frameworks:** FastAPI (`uvicorn` ASGI server), MCP SDK (stdio + Streamable HTTP), Qdrant client, fastembed/fastembed-gpu, Ollama (local LLM inference, HTTP)
 - **Database:** Qdrant only (vector DB) — no relational database. Symbol graph relations stored in their own internal Qdrant collection, not embedded in every point's payload.
@@ -172,8 +172,8 @@ Flat within each layer — `src/api/<feature>_routes.py`,
 
 - Connection: `qdrant_url` in `mcp-config.json` (default `http://127.0.0.1:6333`).
 - **Reindex is atomic, never in-place:** a reindex builds into a separate staging collection; only an atomic alias swap makes it live once complete and verified. Never mutate a live, queryable collection mid-index.
-- **`onnxruntime-gpu==1.22.0` is a critical, hand-verified pin** — do not bump casually. Newer releases (1.27+) require CUDA-13 DLLs (`cudart64_13.dll`, `cufft64_12.dll`) that pip's `nvidia-cu12` packages don't provide; the GPU then silently falls back to CPU or fails to load, with no error printed. If this pin must change, re-verify GPU activation (`/api/health`'s `gpu` field, and the `AKTIF: ['CUDAExecutionProvider', ...]` log line) before considering the change done.
-- **Known trap — package conflict:** `fastembed==0.8.0` depends on plain `onnxruntime`, but this project installs `onnxruntime-gpu==1.22.0` — pip sees them as separate packages sharing the same `onnxruntime/` files, so install order is non-deterministic across runs and a plain `pip install -r requirements.txt` can silently overwrite the GPU build with the CPU one. `tools/install.ps1`'s GPU branch fixes this after the main install with `pip uninstall -y onnxruntime onnxruntime-gpu` + `pip install --no-deps onnxruntime-gpu==1.22.0` — repeat this manually after any future `pip install -r requirements.txt` re-run (e.g. adding a new dependency).
+- **`onnxruntime-gpu==1.26.0` is a critical pin** — do not bump casually. It replaced the hand-verified `1.22.0` on 2026-11-22 because fastembed 0.9.x requires `>=1.24.2` on Python 3.14 and 1.22.0 has no cp314 wheel; 1.26.x is the last release whose default PyPI build targets CUDA 12.8. Newer releases (1.27+) require CUDA-13 DLLs (`cudart64_13.dll`, `cufft64_12.dll`) that pip's `nvidia-cu12` packages don't provide; the GPU then silently falls back to CPU or fails to load, with no error printed. If this pin must change, re-verify GPU activation (`/api/health`'s `gpu` field, and the `AKTIF: ['CUDAExecutionProvider', ...]` log line) before considering the change done.
+- **Known trap — package conflict:** `fastembed` depends on plain `onnxruntime`, but this project installs `onnxruntime-gpu==1.26.0` — pip sees them as separate packages sharing the same `onnxruntime/` files, so install order is non-deterministic across runs and a plain `pip install -r requirements.txt` can silently overwrite the GPU build with the CPU one. `tools/install.ps1`'s GPU branch (and `tools/start-system.ps1`'s first-run auto-install) fixes this after the main install with `pip uninstall -y onnxruntime onnxruntime-gpu` + `pip install --no-deps onnxruntime-gpu==1.26.0` — repeat this manually after any future `pip install -r requirements.txt` re-run (e.g. adding a new dependency).
 
 > **Skills:** `.agents/skills/qdrant-clients-sdk/SKILL.md`, `.agents/skills/qdrant-deployment-options/SKILL.md`, `.agents/skills/qdrant-scaling/SKILL.md`, `.agents/skills/qdrant-monitoring/SKILL.md`
 

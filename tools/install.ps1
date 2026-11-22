@@ -6,8 +6,10 @@
 .DESCRIPTION
     Tek seferlik kurulum adımı — start-system.ps1'i ilk kez çalıştırmadan önce
     (veya bağımlılıkları yeniden kurmak istediğinizde) çalıştırın:
-      1. Sistemde kurulu Python'un sürümünü doğrular (yalnız 3.12/3.13
-         desteklenir — bkz. CONTRIBUTING.md "Desteklenen Python sürümleri").
+      1. Desteklenen bir sistem Python'u seçer (yalnız 3.12/3.13/3.14 —
+         bkz. CONTRIBUTING.md "Desteklenen Python sürümleri"). PATH'teki ilk
+         'python' desteklenmiyorsa (ör. 3.15) Python Launcher ve PATH'in geri
+         kalanında arar — bkz. tools\select-python.ps1.
       2. qdrant-bin\qdrant.exe'nin var olduğunu doğrular.
       3. Ollama'nın nerede çalışacağını sorar:
          - Yerel: bu makinede Ollama kurulu mu diye bakar (kurulu değilse
@@ -20,12 +22,12 @@
          - GPU: requirements.txt'i olduğu gibi kurar (onnxruntime-gpu +
            nvidia-cu12 CUDA DLL'leri dahil).
          - CPU: onnxruntime-gpu / fastembed-gpu / nvidia-*-cu12 satırlarını
-           requirements.txt'ten FİLTRELER (indirmez) ve yerine CPU-only
-           `onnxruntime` kurar. Uzak Ollama seçimi bunu OTOMATİK yapmaz —
+           requirements.txt'ten FİLTRELER (indirmez); CPU-only `onnxruntime`
+           zaten requirements.txt'te pinli olduğu için onunla kurulur. Uzak Ollama seçimi bunu OTOMATİK yapmaz —
            GPU'suz bir makinede boşuna CUDA indirmemek için bu ayrı soruyu
            da açıkça CPU olarak yanıtlamanız gerekir.
       5. `pip install -r requirements.txt` çalıştırır (ya da CPU modundaysa
-         filtrelenmiş hali + `onnxruntime`).
+         filtrelenmiş halini).
     Kasıtlı olarak .venv veya uv KULLANMAZ, sistemde kurulu Python'a kurar —
     bkz. CONTRIBUTING.md "Antivirüs uyarıları".
 
@@ -63,31 +65,30 @@ $QdrantExe   = Join-Path $ProjectRoot "qdrant-bin\qdrant.exe"
 Write-Host "== Code-Intel: kurulum ==" -ForegroundColor Cyan
 
 # ---------- 1) PYTHON SÜRÜMÜ ----------
-$SystemPython = (Get-Command python -ErrorAction SilentlyContinue).Source
-if (-not $SystemPython) {
-    throw "Sistemde kurulu 'python' PATH'te bulunamadı. Python 3.12 veya 3.13 kurun -> https://www.python.org/downloads/windows/  (kurulumda ""Add python.exe to PATH"" işaretleyin)."
-}
+. (Join-Path $ScriptDir "select-python.ps1")
+$pyFound = Find-SupportedPython
+if (-not $pyFound) { throw (Get-UnsupportedPythonMessage) }
+$SystemPython = $pyFound.Path
+$pyVerRaw = $pyFound.Version
+Write-Host "[Python] $pyVerRaw -> $SystemPython  (seçim: $($pyFound.Source))" -ForegroundColor Green
 
-$pyVerRaw = & $SystemPython -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
-$SupportedPyMinors = @(12, 13)
-$pyVerParts = $pyVerRaw -split '\.'
-$pyVerOk = ($pyVerParts.Count -eq 2) -and ($pyVerParts[0] -eq '3') -and ($SupportedPyMinors -contains [int]$pyVerParts[1])
-if (-not $pyVerOk) {
+# Aynı yorumlayıcıyla çalışan bir süreç (panel, MCP sunucusu) onnxruntime'ın
+# DLL'lerini kilitli tutar: pip onları yazamaz ("WinError 5 Erişim engellendi")
+# ve kurulum onnxruntime'ı YARIM bırakarak düşer. pip'e hiç başlamadan dur.
+$pyDir  = Split-Path -Parent $SystemPython
+$pyBusy = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.ExecutablePath -and ((Split-Path -Parent $_.ExecutablePath) -ieq $pyDir) })
+if ($pyBusy.Count) {
+    $busyList = ($pyBusy | ForEach-Object { "  - PID $($_.ProcessId): $($_.CommandLine)" }) -join "`n"
     throw @"
-Desteklenmeyen Python sürümü: $pyVerRaw  ($SystemPython)
+Bu Python ile çalışan süreçler var; paket dosyalarını kilitliyorlar:
+$busyList
 
-Code-Intel'in pinlenmiş bağımlılıkları (numpy, onnxruntime-gpu, grpcio, lxml,
-mmh3...) yalnızca Python 3.12 ve 3.13 için önceden derlenmiş (wheel) paket
-sunuyor. Daha yeni sürümlerde (3.14+) en azından onnxruntime-gpu'nun Windows
-wheel'i henüz yok; kaynaktan derleme de bir C/C++ derleyici gerektiriyor ve
-genelde başarısız oluyor.
-
-Çözüm: Python 3.13'ü kurun -> https://www.python.org/downloads/windows/
-Kurulumda "Add python.exe to PATH" işaretleyin, PATH'te 3.13'ün diğer Python
-sürümlerinden ÖNCE geldiğinden emin olup bu script'i tekrar çalıştırın.
+Önce durdurun, sonra kurulumu tekrar çalıştırın:
+  - Panel/Qdrant:  .\tools\stop-system.ps1
+  - MCP sunucusu:  onu başlatan AI istemcisini (Claude Code/Codex) kapatın
 "@
 }
-Write-Host "[Python] $pyVerRaw -> $SystemPython" -ForegroundColor Green
 
 # ---------- 2) QDRANT İKİLİ DOSYASI ----------
 if (-not (Test-Path $QdrantExe)) {
@@ -171,9 +172,15 @@ try {
         try {
             & $SystemPython -m pip install -r $tempReq
             if ($LASTEXITCODE -ne 0) { throw "Bağımlılık kurulumu başarısız oldu (pip install -r requirements.txt, CPU-only filtre) — çıktıdaki hataya bakın." }
-            Write-Host "[Bağımlılıklar] pip install onnxruntime==1.22.0 (CPU) ..." -ForegroundColor Yellow
-            & $SystemPython -m pip install "onnxruntime==1.22.0"
-            if ($LASTEXITCODE -ne 0) { throw "onnxruntime (CPU) kurulumu başarısız oldu." }
+            # Bu makinede daha önce GPU kurulumu yapıldıysa onnxruntime-gpu hâlâ
+            # kurulu olabilir ve düz onnxruntime'ın dosyalarını paylaşıyor —
+            # kaldırıp düz onnxruntime'ı yeniden yazarak CPU kurulumunun
+            # gerçekten CPU paketini kullandığından emin oluyoruz.
+            & $SystemPython -m pip uninstall -y onnxruntime-gpu 2>&1 | Out-Null
+            $ortCpuPin = (Get-Content (Join-Path $ProjectRoot "requirements.txt") | Where-Object { $_ -match '^onnxruntime==' } | Select-Object -First 1)
+            if (-not $ortCpuPin) { throw "requirements.txt'te 'onnxruntime==' pini bulunamadı." }
+            & $SystemPython -m pip install --force-reinstall --no-deps $ortCpuPin.Trim()
+            if ($LASTEXITCODE -ne 0) { throw "onnxruntime (CPU) yeniden kurulumu başarısız oldu." }
         } finally { Remove-Item -LiteralPath $tempReq -ErrorAction SilentlyContinue }
     } else {
         Write-Host "[Bağımlılıklar] pip install -r requirements.txt (GPU dahil) ..." -ForegroundColor Yellow
@@ -181,7 +188,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Bağımlılık kurulumu başarısız oldu (pip install -r requirements.txt) — çıktıdaki hataya bakın." }
 
         # onnxruntime-gpu VE düz onnxruntime, aynı `onnxruntime/` dosyalarını
-        # paylaşıyor ama pip'e göre AYRI paketler (fastembed==0.8.0 düz
+        # paylaşıyor ama pip'e göre AYRI paketler (fastembed düz
         # "onnxruntime"a bağımlı) — pip'in çözümleme sırası deterministik
         # değil, yani `pip install -r requirements.txt` bazen düz onnxruntime'ı
         # SONRADAN kurup onnxruntime-gpu'nun dosyalarının üzerine yazabiliyor
@@ -190,7 +197,7 @@ try {
         # yeniden kurarak GPU'nun her zaman kazandığını garanti ediyoruz.
         Write-Host "[Bağımlılıklar] onnxruntime-gpu/onnxruntime çakışması gideriliyor (GPU'nun kazandığından emin oluyoruz) ..." -ForegroundColor Yellow
         & $SystemPython -m pip uninstall -y onnxruntime onnxruntime-gpu 2>&1 | Out-Null
-        & $SystemPython -m pip install --no-deps "onnxruntime-gpu==1.22.0"
+        & $SystemPython -m pip install --no-deps "onnxruntime-gpu==1.26.0"
         if ($LASTEXITCODE -ne 0) { throw "onnxruntime-gpu yeniden kurulumu başarısız oldu." }
     }
 } finally { Pop-Location }

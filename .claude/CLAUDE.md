@@ -68,14 +68,14 @@ to mind" must be stated, not just absent. Don't add the improvement
 silently; let the user decide.
 
 ## Project Stack
-- **Language:** Python ≥3.12
+- **Language:** Python 3.12–3.14 (3.14 recommended; not 3.15 — `onnxruntime` has no cp315 wheels)
 - **Native Runtime:** system-installed Python (never `.venv`/`uv` — AV false-positive risk, see `CONTRIBUTING.md`)
 - **Main Frameworks:** FastAPI, MCP SDK, Qdrant client, fastembed(-gpu), Ollama
 - **Tests:** `pytest` (`tests/manual/` excluded from default run — needs real GPU/Ollama/Qdrant)
 - **Build / Tooling:** no compiled build step; `pip install -r requirements.txt` (pinned)
 
 ## Crucial Directives (Dependency Pinning & Reindex Safety)
-- `onnxruntime-gpu==1.22.0` is a hand-verified critical pin — bumping it without re-verifying GPU activation (`/api/health`'s `gpu` field) risks a silent CPU fallback.
+- `onnxruntime-gpu==1.26.0` is a critical pin (replaced 1.22.0 for Python 3.14; 1.27+ needs CUDA 13) — bumping it without re-verifying GPU activation (`/api/health`'s `gpu` field) risks a silent CPU fallback.
 - `pip install -r requirements.txt` can non-deterministically let plain `onnxruntime` overwrite the GPU build's files — re-apply `tools/install.ps1`'s GPU fixup after any re-run.
 - Reindex is staged into a separate collection and swapped in via alias only once verified — never mutate a live collection in place.
 - New MCP tools use the `@tool` decorator (not raw `mcp.tool()`) — it auto-registers the REST endpoint via `src/api/mcp_routes.py`; `test_api.py::test_mcp_rest_parity` verifies this, it doesn't need manual satisfying.

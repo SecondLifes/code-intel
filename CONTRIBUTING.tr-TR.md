@@ -60,19 +60,18 @@ Yine de bir venv ile bağımlılık izolasyonu istiyorsanız, `uv venv` yerine `
 
 ## Desteklenen Python sürümleri
 
-**Sadece Python 3.12 veya 3.13 — 3.14 veya 3.15 DEĞİL.** `tools/install.ps1` ve `tools/start-system.ps1` bunu kontrol eder ve aksi durumda `pip install`'ın kafa karıştırıcı bir derleyici hatasıyla derinlerde patlamasına izin vermek yerine net bir hatayla durur.
+**Python 3.12, 3.13 veya 3.14 — 3.15 DEĞİL.** Önerilen sürüm 3.14. `tools/install.ps1` ve `tools/start-system.ps1` bunu kontrol eder ve aksi durumda `pip install`'ın kafa karıştırıcı bir derleyici hatasıyla derinlerde patlamasına izin vermek yerine net bir hatayla durur.
 
-Neden: pinlenmiş bağımlılıklardan bazıları daha yeni CPython sürümleri için henüz hazır Windows wheel'i sunmuyor, kaynaktan derlemek de çoğu makinede kurulu olmayan bir C/C++ araç zinciri (MSVC, ya da gcc/clang) gerektiriyor. `requirements.txt`'teki tam pinler için gerçek PyPI dosya listelerine karşı doğrulandı:
+Neden: pinlenmiş bağımlılıklardan bazıları 3.15 için henüz hazır Windows wheel'i sunmuyor; kaynaktan derlemek Rust ve C/C++ araç zinciri gerektiriyor ve `onnxruntime` için pratik değil. `requirements.txt`'teki tam pin seti yalnızca hazır wheel'lerle cp312, cp313 ve cp314'te çözülüyor (pip çözümleyicisiyle doğrulandı, 2026-11-22). 3.15'in engelleri, her sürümün gerçek PyPI dosya listesine karşı doğrulandı:
 
-| Paket | cp312 | cp313 | cp314 |
-|---|---|---|---|
-| numpy 2.5.1 | ✅ | ✅ | ✅ |
-| grpcio 1.82.1 | ✅ | ✅ | ✅ |
-| lxml 6.1.1 | ✅ | ✅ | ✅ |
-| mmh3 5.2.1 | ✅ | ✅ | ✅ |
-| **onnxruntime-gpu 1.22.0** | ✅ | ✅ | ❌ |
+| Paket | cp314 | cp315 |
+|---|---|---|
+| **onnxruntime-gpu 1.26.0** (ve sonraki her sürüm) | ✅ | ❌ |
+| **onnxruntime 1.32.0** (CPU) | ✅ | ❌ |
+| py-rust-stemmers 0.1.8 | ✅ | ❌ |
+| tree-sitter 0.26.1 | ✅ | ❌ |
 
-3.14 için engel `onnxruntime-gpu` — ve bu kasıtlı olarak pinlenmiş (bkz. `requirements.txt`'teki "KRİTİK PİN" notu, belirli bir CUDA/nvidia-cu12 kombinasyonuyla eşleştirilmiş), yani sürümünü yükseltmek gelişigüzel yapılacak bir düzeltme değil. Daha yenisindeyseniz [python.org/downloads/windows](https://www.python.org/downloads/windows/) adresinden Python 3.13 kurun.
+`onnxruntime-gpu` kasıtlı olarak pinli (bkz. `requirements.txt`'teki "ÖNEMLİ PIN" notu): 1.26.x, PyPI'daki varsayılan paketi CUDA 12.8 için derlenen son sürüm ve `nvidia-*-cu12` paketleriyle eşleşiyor; 1.27+ CUDA 13 hedefliyor. 3.15 kullanıyorsanız [python.org/downloads/windows](https://www.python.org/downloads/windows/) adresinden Python 3.14 kurun.
 
 ## Teknik Standartlar
 

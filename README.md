@@ -6,7 +6,7 @@
 
 [![🇹🇷 Türkçe ](https://img.shields.io/badge/Turkish-Türkiye-red)](README.tr-TR.md)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
-[![Python](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.12--3.14-blue?logo=python)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-panel%20%2B%20API-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
 [![Qdrant](https://img.shields.io/badge/Qdrant-hybrid%20search-DC244C)](https://qdrant.tech/)
 [![Ollama](https://img.shields.io/badge/Ollama-local%20LLM-000000)](https://ollama.com/)
@@ -157,7 +157,7 @@ code-intel/
 
 ## 🔧 Prerequisites
 
-- **Python 3.12 or 3.13** — not newer. Pinned dependencies (`numpy`, `onnxruntime-gpu`, `grpcio`, `lxml`, `mmh3`...) don't have prebuilt Windows wheels for 3.14+ yet, so a too-new interpreter fails at install with a compiler error. `tools/install.ps1` checks this for you. See CONTRIBUTING.md "Supported Python versions" for the full explanation.
+- **Python 3.12, 3.13 or 3.14** (3.14 recommended) — not 3.15. `onnxruntime` (both CPU and GPU builds), `py-rust-stemmers` and `tree-sitter` don't ship prebuilt Windows wheels for 3.15 yet, so a too-new interpreter fails at install. `tools/install.ps1` checks this for you. See CONTRIBUTING.md "Supported Python versions" for the full explanation.
 - **Qdrant** (bundled binary under `qdrant-bin/`, or run your own)
 - **Ollama** — for chat, deep research, explanations, translation, and the comparison table. Either local on this machine, or a remote server on your LAN — `tools/install.ps1` asks which. (This is independent of the GPU/CPU choice below — embedding/reranking always runs locally regardless of where Ollama runs.)
 - **PowerShell 7+ (`pwsh`)** — `tools/*.ps1` are PowerShell scripts (Windows-first; the Python/FastAPI core itself is cross-platform)

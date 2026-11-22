@@ -58,7 +58,10 @@ if ($LASTEXITCODE -eq 0) {
 
 # ---------- 3) (OPSİYONEL) PIP PAKETLERİ ----------
 if ($RemovePackages) {
-    $SystemPython = (Get-Command python -ErrorAction SilentlyContinue).Source
+    # Kurulumun kullandığı yorumlayıcıyla aynısı (bkz. tools\select-python.ps1).
+    . (Join-Path $PSScriptRoot "select-python.ps1")
+    $pyFound = Find-SupportedPython
+    $SystemPython = if ($pyFound) { $pyFound.Path } else { $null }
     if ($SystemPython) {
         Write-Warning "Bu paketler sistem Python'unun GENEL ortamındaydı — aynı makinedeki başka projeler de kullanıyor olabilir."
         Write-Host "[Paketler] requirements.txt'teki paketler kaldırılıyor..." -ForegroundColor Yellow

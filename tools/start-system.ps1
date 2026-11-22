@@ -25,8 +25,11 @@ $ErrorActionPreference = 'Stop'
 
 $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = Split-Path -Parent $ScriptDir
-$SystemPython = (Get-Command python -ErrorAction SilentlyContinue).Source
-$QdrantExe   = Join-Path $ProjectRoot "qdrant-bin\qdrant.exe"
+# PATH'teki ilk 'python' değil, desteklenen ilk Python (bkz. tools\select-python.ps1).
+. (Join-Path $ScriptDir "select-python.ps1")
+$pyFound      = Find-SupportedPython
+$SystemPython = if ($pyFound) { $pyFound.Path } else { $null }
+$QdrantExe  = Join-Path $ProjectRoot "qdrant-bin\qdrant.exe"
 $QdrantData  = Join-Path $ProjectRoot "data\qdrant"
 $LogDir      = Join-Path $ProjectRoot "logs"
 
@@ -126,29 +129,8 @@ if ($isRemoteOllama) {
 if (Test-PortListening 8500) {
     Write-Host "[Panel] zaten çalışıyor (:8500) — atlandı" -ForegroundColor Yellow
 } else {
-    if (-not $SystemPython) {
-        throw "Sistemde kurulu 'python' PATH'te bulunamadı. Python 3.12 veya 3.13 kurun -> https://www.python.org/downloads/windows/  (PATH'e eklendiğinden emin olun)."
-    }
-
-    $pyVerRaw = & $SystemPython -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
-    $SupportedPyMinors = @(12, 13)
-    $pyVerParts = $pyVerRaw -split '\.'
-    $pyVerOk = ($pyVerParts.Count -eq 2) -and ($pyVerParts[0] -eq '3') -and ($SupportedPyMinors -contains [int]$pyVerParts[1])
-    if (-not $pyVerOk) {
-        throw @"
-Desteklenmeyen Python sürümü: $pyVerRaw  ($SystemPython)
-
-Code-Intel'in pinlenmiş bağımlılıkları (numpy, onnxruntime-gpu, grpcio, lxml,
-mmh3...) yalnızca Python 3.12 ve 3.13 için önceden derlenmiş (wheel) paket
-sunuyor. Daha yeni sürümlerde (3.14+) en azından onnxruntime-gpu'nun Windows
-wheel'i henüz yok; kaynaktan derleme de bir C/C++ derleyici gerektiriyor ve
-genelde başarısız oluyor.
-
-Çözüm: Python 3.13'ü kurun -> https://www.python.org/downloads/windows/
-Kurulumda "Add python.exe to PATH" işaretleyin, PATH'te 3.13'ün diğer Python
-sürümlerinden ÖNCE geldiğinden emin olup bu script'i tekrar çalıştırın.
-"@
-    }
+    if (-not $SystemPython) { throw (Get-UnsupportedPythonMessage) }
+    Write-Host "[Panel] Python $($pyFound.Version) -> $SystemPython  (seçim: $($pyFound.Source))" -ForegroundColor DarkGray
 
     & $SystemPython -c "import fastapi" *> $null
     $depsOk = ($LASTEXITCODE -eq 0)
@@ -161,8 +143,16 @@ sürümlerinden ÖNCE geldiğinden emin olup bu script'i tekrar çalıştırın.
         Push-Location $ProjectRoot
         try {
             & $SystemPython -m pip install -r requirements.txt
+            if ($LASTEXITCODE -ne 0) { throw "Bağımlılık kurulumu başarısız oldu (pip install -r requirements.txt)." }
+            # install.ps1'in GPU dalıyla aynı düzeltme: düz onnxruntime ile
+            # onnxruntime-gpu aynı dosyaları paylaşıyor ve hangisinin son
+            # yazacağı deterministik değil — GPU paketinin kazanmasını garanti et.
+            $ortGpuPin = (Get-Content (Join-Path $ProjectRoot "requirements.txt") | Where-Object { $_ -match '^onnxruntime-gpu==' } | Select-Object -First 1)
+            if (-not $ortGpuPin) { throw "requirements.txt'te 'onnxruntime-gpu==' pini bulunamadı." }
+            & $SystemPython -m pip uninstall -y onnxruntime onnxruntime-gpu 2>&1 | Out-Null
+            & $SystemPython -m pip install --no-deps $ortGpuPin.Trim()
+            if ($LASTEXITCODE -ne 0) { throw "onnxruntime-gpu yeniden kurulumu başarısız oldu." }
         } finally { Pop-Location }
-        if ($LASTEXITCODE -ne 0) { throw "Bağımlılık kurulumu başarısız oldu (pip install -r requirements.txt)." }
     }
 
     Write-Host "[Panel] başlatılıyor -> http://127.0.0.1:8500" -ForegroundColor Green

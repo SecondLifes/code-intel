@@ -4,7 +4,7 @@
 
 ## Language and Platform
 
-This project uses **Python ≥3.12** with **FastAPI, the MCP SDK, Qdrant client and Ollama** and data access via the **Qdrant client** (no relational database/ORM). All generated code MUST follow **PEP 8**.
+This project uses **Python 3.12–3.14** with **FastAPI, the MCP SDK, Qdrant client and Ollama** and data access via the **Qdrant client** (no relational database/ORM). All generated code MUST follow **PEP 8**.
 
 ## Non-Negotiable Principles
 
@@ -44,7 +44,7 @@ src/api/*_routes.py → src/services/*_svc.py → chunker.py / retrieval.py / Qd
 - ❌ Business logic in a route handler
 - ❌ Generic/broad exception catch without handling
 - ❌ A new MCP tool defined with raw `mcp.tool()` instead of this project's `@tool` decorator (breaks the automatic REST parity `test_api.py::test_mcp_rest_parity` verifies)
-- ❌ Bumping `onnxruntime-gpu==1.22.0`, or re-running `pip install -r requirements.txt`, without re-verifying GPU activation afterward
+- ❌ Bumping `onnxruntime-gpu==1.26.0`, or re-running `pip install -r requirements.txt`, without re-verifying GPU activation afterward
 
 ## Development Process
 
