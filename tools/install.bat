@@ -10,11 +10,13 @@ if not exist "%PS1%" (
   exit /b 1
 )
 
+rem Cift tiklamada pencere kapanmasin diye sonda pause var; pause %errorlevel%'i
+rem sifirladigi icin kurulumun cikis kodu once RC'ye alinir.
+set "PSEXE=powershell"
 where pwsh >nul 2>nul
-if %errorlevel%==0 (
-  pwsh -NoProfile -ExecutionPolicy Bypass -File "%PS1%" %*
-  exit /b %errorlevel%
-)
+if %errorlevel%==0 set "PSEXE=pwsh"
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PS1%" %*
-exit /b %errorlevel%
+%PSEXE% -NoProfile -ExecutionPolicy Bypass -File "%PS1%" %*
+set "RC=%errorlevel%"
+pause
+exit /b %RC%
