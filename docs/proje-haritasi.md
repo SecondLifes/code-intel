@@ -42,6 +42,7 @@ Kalan stack-özgü kurallar (dependency-pin disiplini, MCP/REST paritesi, reinde
 | Dosya | Ne işe yarar |
 |---|---|
 | `review.md` | `/review` komutu — CodeIntel'in gerçek kontrol listesiyle (route/service ayrımı, MCP/REST paritesi, reindex atomicity) dolduruldu. |
+| `maintain.md` | `/maintain [yol \| system \| code]` komutu — üst düzey bakımcı rolü: git ön-kontrolü, `verify-kit.ps1` + `pytest` taban ölçümü, bulguları iki şeride ayırma (AI sistem katmanı → `rad-prompt-studio`, uygulama kodu → `rad-code-fix`), tek birleşik onay, sahip skill üzerinden uygulama ve yeniden ölçüm. Yalnız `/maintain` yazılınca çalışır (`disable-model-invocation`); Codex'te dosya açılarak izlenir. |
 
 ### `.agents/skills/` — 13 klasör
 
