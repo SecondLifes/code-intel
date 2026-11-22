@@ -43,6 +43,88 @@ that break something else in the kit.
 
 ### Added
 
+- `.agents/commands/maintain.md` — `/maintain [path | system | code]`: senior maintainer procedure that baselines
+  with `verify-kit.ps1` and `pytest`, routes findings to `rad-prompt-studio` (AI system layer) or `rad-code-fix`
+  (application code), applies them after one consolidated approval, and re-measures. Manual invocation only.
+- `tools/select-python.ps1` — shared Python selector, dot-sourced by `install.ps1`, `start-system.ps1` and
+  `uninstall.ps1`. Order: `CODEINTEL_PYTHON` (explicit, errors if unsupported) → Python Launcher `py -3.14/-3.13/-3.12`
+  → every `python.exe` on PATH in order (Store alias skipped). Returns the interpreter's own `sys.executable`.
+
+### Changed — Python 3.14 support, dependencies upgraded (2026-11-22)
+
+- **Supported Python is now 3.12, 3.13 and 3.14** (was 3.12/3.13). `tools/install.ps1` and `tools/start-system.ps1`
+  accept 3.14; their error message now names 3.15 as the unsupported version and says why. **3.15 is not possible
+  yet:** no release of `onnxruntime` or `onnxruntime-gpu` ships a cp315 Windows wheel, and neither does
+  `py-rust-stemmers` or `tree-sitter`. `pyproject.toml` declares `requires-python = ">=3.12,<3.15"`.
+- **`requirements.txt` regenerated** from pip's resolver (binary wheels only, cp314/win_amd64), with every package at
+  the newest version its dependents allow: 60 of 86 packages upgraded, among them fastapi 0.165.0, starlette 1.10.0,
+  qdrant-client 1.19.1, fastembed/fastembed-gpu 0.9.1, numpy 2.5.5, tree-sitter-language-pack 1.25.2, and major bumps
+  for filelock 4, pillow 13, watchdog 7 and xxhash 4. The same set resolves on 3.12 and 3.13. The old
+  list was incomplete (transitive dependencies such as `attrs`, `referencing`, `rpds-py`, `iniconfig` were missing);
+  the new one is the full resolution. Plain `onnxruntime==1.32.0` is now pinned explicitly because CPU-only installs use it.
+- **Critical pin changed: `onnxruntime-gpu` 1.22.0 → 1.26.0.** fastembed 0.9.x requires `>=1.24.2` on Python 3.14 and
+  1.22.0 has no cp314 wheel. 1.26.x is the last release whose default PyPI build targets CUDA 12.8 (1.27+ targets
+  CUDA 13), and it works with the existing `nvidia-*-cu12` packages: **verified on hardware** (Python 3.14.10,
+  RTX 5080, driver 617.42) — the embedding session opens on `CUDAExecutionProvider`, 256 texts embed at 175/s on GPU
+  vs 7/s on CPU, and `/api/health` reports `"gpu": true`.
+- **Live verification (2026-11-22, Python 3.14.10):** `tools/install.ps1 -EmbeddingMode GPU` exits 0; every
+  import used by `src/` loads; tree-sitter parses Pascal without errors; xxhash 3.8.1 and 4.1.0 produce identical
+  `xxh3_64` digests (existing chunk IDs stay valid); a hybrid search through `/api/search` returns ranked hits;
+  default `pytest` with Qdrant running: 180 passed. `pip check` reports only the expected missing plain
+  `onnxruntime`, which the GPU fixup removes on purpose.
+- **Held back on purpose:** `mcp` stays on 1.x (1.30.0) because 2.x removes `mcp.server.fastmcp` and moves transport
+  settings to `run()`, which breaks `src/mcp_server.py`; `qdrant-client` stays on 1.19.1 because 1.20.0 logged
+  "incompatible with server version 1.18.3" against the bundled Qdrant (the client allows a minor gap of at most 1),
+  which also keeps `portalocker` on 3.2.0; `huggingface-hub` (1.33.0) and `loguru` (0.7.3) stay below
+  their latest major because fastembed caps them.
+- `tools/install.ps1` CPU mode: the separate `onnxruntime==1.22.0` install (no cp314 wheel) is replaced by a
+  reinstall of the pinned `onnxruntime` after removing any leftover `onnxruntime-gpu`.
+- **Fixed:** `tools/start-system.ps1`'s first-run auto-install ran `pip install -r requirements.txt` without the GPU
+  fixup, so the plain `onnxruntime` package could silently overwrite the GPU build. It now applies the same
+  uninstall + `--no-deps onnxruntime-gpu` reinstall as `install.ps1`.
+- **Fixed:** `install.bat` failed whenever an unsupported Python came first on PATH, even with 3.14 installed.
+  Windows puts the machine PATH before the user PATH, so a machine-wide 3.15 RC always won and adding 3.14 to the
+  user PATH could not fix it. The three scripts took the first `python` on PATH and stopped. They now use
+  `tools/select-python.ps1`. Verified on that machine: the first `python` on PATH is 3.15.0rc3, and the installer
+  selects 3.14 through `py -3.14`, exits 0, and the panel starts on 3.14 with the embedding session on CUDA.
+- `tools/install.bat` now pauses before it closes, so a double-clicked install leaves its output on screen. It also
+  returns the installer's real exit code: the `exit /b %errorlevel%` inside the parenthesized block expanded before
+  PowerShell ran, and a bare `pause` would have reset it to 0.
+- **Fixed:** `tools/install.ps1` ran pip while a panel or MCP server was running on the same interpreter. pip then
+  failed with `WinError 5` on `onnxruntime_providers_shared.dll` and left onnxruntime half-installed. The installer
+  now lists those processes and stops before pip starts.
+- `README.md`, `README.tr-TR.md`, `CONTRIBUTING.md`, `CONTRIBUTING.tr-TR.md`, `AGENTS.md`, `.claude/CLAUDE.md` and
+  `.specify/constitution.md` updated to the new Python range and pin.
+
+### Removed — Claude Code and Codex only (owner decision, 2026-11-20)
+
+AI tools other than Claude Code and Codex (Cursor, GitHub Copilot, Gemini/Antigravity, Kiro, Qwen, Kimi) are no
+longer supported.
+
+- `.cursor/rules/*.mdc` (5 files: `analysis-output`, `kit-settings`, `local-machine-registry`, `sync-workflow`,
+  `testing`) — Cursor rule copies.
+- `.cursorignore` — Cursor indexing exclusions; protected nothing for Codex or Claude Code.
+- `GEMINI.md`, `.gemini/rules/project-rules.md` — Gemini/Antigravity entry point and summary.
+- `.github/copilot-instructions.md` — Copilot pre-prompt.
+- `.kiro/steering/frameworks.md`, `product.md`, `structure.md`, `tech.md` — Kiro steering context.
+
+### Changed — Claude Code and Codex only (2026-11-20)
+
+- `tools/generate-ai-configs.ps1` no longer generates `.cursor/rules`; its only targets are `.claude/rules`,
+  `.claude/commands` and the `.claude/skills` links.
+- `tools/verify-kit.ps1`: the "Cursor rule extension" check was removed; the drift check covers `.claude` only, and the
+  count and dead-reference checks read only `AGENTS.md` / `.claude/CLAUDE.md`.
+- `sync-workflow.md`, `analysis-output.md`, `AGENTS.md` (header note, the four-file rule is now two files, per-tool
+  table), `.claude/CLAUDE.md`, `docs/ai-ignore-strategy.md`, `docs/proje-haritasi.md` and `rad-prompt-studio`'s
+  analysis prompt now describe the two tools. The READMEs, `ACKNOWLEDGMENTS*`, `src/mcp_server.py` and
+  `static/api.html` still name Gemini CLI among MCP clients that can connect to the server: that is a product
+  capability, not kit support. Where Codex reads was checked against the
+  official docs (learn.chatgpt.com, openai/codex rust-v0.165.0): `AGENTS.md` from the Git root down to the working
+  directory, skills from `.agents/skills/`; there is no repo-level ignore file (`deny_read` lives only in user/admin
+  configuration).
+
+### Added
+
 - `.agents/skills/rad-code-fix/` — bundled copy of the workspace's own
   `rad-code-fix` skill: `SKILL.md`, `agents/openai.yaml`,
   `references/finding-taxonomy.md`, `references/probe-patterns.md`,
