@@ -1,3 +1,8 @@
+---
+trigger: model_decision
+description: "Testing — Rules"
+---
+
 # Testing — Rules
 
 `pytest` is the only test framework. Everything below is the real,

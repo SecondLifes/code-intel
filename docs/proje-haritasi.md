@@ -12,7 +12,7 @@
 
 ## Mimari — tek cümlede
 
-Kuralların, komutların ve becerilerin gerçek içeriği `.agents/` altında yaşar; `.claude/rules` ve `.claude/commands` oradan **otomatik üretilir**, `.claude/skills` ise `.agents/skills`'e **junction/symlink**'tir (elle düzenlenmez). Codex `AGENTS.md`'yi ve `.agents/skills/`'i doğrudan okur. Desteklenen iki araç Claude Code ve Codex; Cursor, Copilot, Gemini/Antigravity ve Kiro desteği (ve onların dosyaları) 2026-11-20'de kaldırıldı. Nedeni ve mekanizması: [.agents/rules/sync-workflow.md](../.agents/rules/sync-workflow.md).
+Kuralların, komutların ve becerilerin gerçek içeriği `.agents/` altında yaşar; `.claude/rules` ve `.claude/commands` oradan **otomatik üretilir**, `.claude/skills` ise `.agents/skills`'e **junction/symlink**'tir (elle düzenlenmez). Codex `AGENTS.md`'yi ve `.agents/skills/`'i doğrudan okur. Desteklenen üç araç Claude Code, Codex ve Antigravity CLI; Cursor, Copilot ve Kiro desteği (ve onların dosyaları) 2026-11-20'de kaldırıldı. Nedeni ve mekanizması: [.agents/rules/sync-workflow.md](../.agents/rules/sync-workflow.md).
 
 ---
 
@@ -35,7 +35,7 @@ Kuralların, komutların ve becerilerin gerçek içeriği `.agents/` altında ya
 | `local-machine-registry.md` | `.rad` hub referansı — cross-kit reference, shared rules. |
 | `testing.md` | Bu projenin gerçek test disiplini: `tests/` (harici servis gerektirmeyen varsayılan koşu) ↔ `tests/manual/` (gerçek GPU/Ollama/Qdrant isteyen, `pytest.ini` ile hariç tutulan) ayrımı, regresyon-adlandırma konvansiyonu, sözleşme testlerinin (`test_mcp_rest_parity`) neden elle tatmin edilecek bir iş değil güvence ağı olduğu. |
 
-Kalan stack-özgü kurallar (dependency-pin disiplini, MCP/REST paritesi, reindex atomicity, Türkçe yorum konvansiyonu) doğrudan `AGENTS.md`/`.claude/CLAUDE.md` içinde duruyor — bunlar iki aracın da fiziksel olarak görmesi gereken kimlik-seviyesi kurallar. Konu başına ayrı dosyaya bölünmeyi hak eden bir kural olgunlaştıkça `testing.md` gibi buraya taşınır.
+Kalan stack-özgü kurallar (dependency-pin disiplini, MCP/REST paritesi, reindex atomicity, Türkçe yorum konvansiyonu) doğrudan `AGENTS.md`/`.claude/CLAUDE.md` içinde duruyor — bunlar üç aracın da fiziksel olarak görmesi gereken kimlik-seviyesi kurallar. Konu başına ayrı dosyaya bölünmeyi hak eden bir kural olgunlaştıkça `testing.md` gibi buraya taşınır.
 
 ### `.agents/commands/`
 

@@ -1,9 +1,8 @@
 # CodeIntel AI Spec-Kit — AGENTS.md
 
-> This kit supports two AI coding tools. **Codex** reads this file directly (its project instructions,
+> This kit supports three AI coding tools. **Codex** and **Antigravity CLI** read this file directly (its project instructions,
 > found from the Git root down to the working directory); **Claude Code** reads `.claude/CLAUDE.md`,
-> which restates the same rules in its own format and does not override this file. (Cursor, GitHub
-> Copilot, Gemini/Antigravity, Kiro, Qwen and Kimi support was removed on 2026-11-20.)
+> which restates the same rules in its own format and does not override this file. (Cursor, GitHub Copilot, Kiro, Qwen and Kimi support was removed on 2026-11-20.)
 > It defines the universal rules for Python/FastAPI/Qdrant/Ollama development with AI on this
 > real, running application (not a spec-kit-only scaffold). For the detailed,
 > per-topic version of these rules, see `.agents/rules/*.md`; for skills, see
@@ -16,7 +15,7 @@
 > that reference alone is the complete instruction to load every file under
 > `.agents/skills/rad-prompt-studio/references/*.md` and adopt all five
 > specialist lenses defined there simultaneously. This holds regardless of
-> which of the two supported tools is reading this file (read the files
+> which of the three supported tools is reading this file (read the files
 > directly as plain markdown if the skill is not loaded through its tool's
 > skill mechanism).
 > Never wait for the five roles to be named individually; the enumeration
@@ -435,4 +434,4 @@ same session — they're mirrors of the same content, not additive.
 - Noise: `*.log`, `*.dmp`, `*.bak`, `*.tmp`
 
 See `.gitignore` and `.vscode/settings.json` for the enforced patterns. Neither
-supported tool has a repo-level ignore file (see `docs/ai-ignore-strategy.md`).
+Codex nor Claude Code has a repo-level ignore file (see `docs/ai-ignore-strategy.md`).
