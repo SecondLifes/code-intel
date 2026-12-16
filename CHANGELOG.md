@@ -41,6 +41,8 @@ that break something else in the kit.
 
 ## [Unreleased]
 
+- Added Antigravity CLI support: every `.agents/rules/*.md` now declares a `trigger` (replacing `alwaysApply`; `globs` is a comma-separated string).
+
 ### Added
 
 - `.agents/commands/maintain.md` — `/maintain [path | system | code]`: senior maintainer procedure that baselines
