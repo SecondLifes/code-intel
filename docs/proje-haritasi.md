@@ -6,7 +6,7 @@
 
 ## Bu ekleme neyi kapsıyor, neyi kapsamıyor
 
-**Kapsıyor:** `.agents/`, `.claude/`, `.specify/`, `AGENTS.md`, `settings.json`, `tools/generate-ai-configs.ps1`, `tools/register.bat`, `docs/proje-haritasi.md` (bu dosya), `docs/ai-ignore-strategy.md`.
+**Kapsıyor:** `.agents/`, `.claude/`, `.specify/`, `AGENTS.md`, `settings.json`, `tools/generate-ai-configs.ps1`, `docs/proje-haritasi.md` (bu dosya), `docs/ai-ignore-strategy.md`.
 
 **Kapsamıyor (hiç dokunulmadı):** `README.md`/`.tr-TR`, `CONTRIBUTING.md`/`.tr-TR`, `SECURITY.md`/`.tr-TR`, `CODE_OF_CONDUCT.md`, `ACKNOWLEDGMENTS.md`/`.tr-TR`, `LICENSE`, `Prompts/`, `DECISIONS.md`, `PANEL-PLAN.md`, `src/`, `tests/`, `static/`, `tools/install.ps1` (ve diğer gerçek `tools/` script'leri), `pyproject.toml`, `requirements.txt`, `mcp-config.json`, `pytest.ini` — bunların hepsi zaten gerçek ve dolu, template-builder'ın normal akışında bunlar da kopyalanır/doldurulur ama burada atlandı.
 
@@ -71,7 +71,6 @@ Kalan stack-özgü kurallar (dependency-pin disiplini, MCP/REST paritesi, reinde
 
 | Dosya | Ne işe yarar |
 |---|---|
-| `register.bat` | Bu projeyi `.rad` hub'a kaydeder. |
 | `verify-kit.ps1` | Mekanik tutarlılık kapısı; CI'ın çalıştırdığı script'in aynısı, yerelde de `pwsh tools/verify-kit.ps1` ile çalışır. Kontroller: generator drift (yalnız `.claude`), `.claude/skills/` her skill için giriş taşıyor mu, her `SKILL.md`'nin frontmatter'ı geçerli mi, kalan `[FILL IN` var mı, README'nin gömdüğü görseller diskte var mı, `LICENSE` duruyor mu, beyan edilen sayılar ve ölü referanslar (`AGENTS.md` / `.claude/CLAUDE.md`). |
 | `.github/workflows/verify.yml` | CI: her push ve PR'da kit doğrulama script'ini çalıştırır (ubuntu-latest, ön-yüklü PowerShell 7). Kontrollerin kendisi script'te, burada değil — tek uygulama, iki çağıran. |
 | `generate-ai-configs.ps1` | `.agents/rules`+`.agents/commands`'ı `.claude/`'a senkronlar, skill link'lerini ve `/<skill>` sarmalayıcılarını üretir (`.cursor` hedefi 2026-11-20'de kaldırıldı). |
